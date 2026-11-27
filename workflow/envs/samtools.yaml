@@ -7,3 +7,6 @@ dependencies:
   - bcftools
   - htslib
   - gnuplot==5.2.6
+  # gnuplot links libGL.so.1, which headless machines (CI runners, many HPC nodes) do
+  # not have, so plot-bamstats in rule samtools_stats failed to load it. libgl ships it.
+  - libgl=1.7.0

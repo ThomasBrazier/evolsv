@@ -1,0 +1,6 @@
+# Overlay for the dry-run cases of the end-to-end dataset (.test/e2e/config.yaml).
+#
+# The e2e config writes to .test/e2e/results/. After a real end-to-end run those outputs
+# exist, and a dry run against them has nothing to schedule, so the dry-run tests would
+# depend on whether run_e2e.sh was run in this checkout. This points them elsewhere.
+datadir: .test/fixtures/data/e2e/

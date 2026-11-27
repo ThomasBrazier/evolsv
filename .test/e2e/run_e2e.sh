@@ -83,7 +83,8 @@ fi
 
 echo "=== 2/3 Running the workflow on the simulated dataset"
 start=$(date +%s)
-snakemake "${args[@]}" --cores "$cores" --show-failed-logs --printshellcmds
+# --keep-going: one run reports every failing rule, not just the first one.
+snakemake "${args[@]}" --cores "$cores" --keep-going --show-failed-logs --printshellcmds
 echo "Workflow finished in $(($(date +%s) - start)) s"
 
 echo "=== 3/3 Checking the outputs against the truth set"

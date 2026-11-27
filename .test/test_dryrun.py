@@ -63,7 +63,10 @@ def run_dryrun(configfile=None):
         "-p",
         "--profile", "profiles/ci",
     ]
-    if configfile is not None:
+    # One path, or several stacked in order (later files override earlier ones).
+    if isinstance(configfile, (list, tuple)):
+        command += ["--configfile", *configfile]
+    elif configfile is not None:
         command += ["--configfile", configfile]
 
     return subprocess.run(
@@ -114,6 +117,10 @@ def assert_succeeded(result):
 # Positive cases: different dataset shapes must all build a DAG
 # ---------------------------------------------------------------------------
 
+# The end-to-end dataset's config, with datadir moved out of .test/e2e/results/ so the
+# dry run does not depend on whether a real end-to-end run has been done in this checkout.
+E2E_DRYRUN_CONFIG = (".test/e2e/config.yaml", ".test/config_e2e_dryrun_datadir.yaml")
+
 POSITIVE_CASES = [
     # (case name, configfile or None for the repo default)
     ("default", None),
@@ -137,7 +144,7 @@ POSITIVE_CASES = [
     ("local-fastq-mixed", ".test/config_local_fastq_mixed.yaml"),
     # The committed end-to-end dataset (.test/e2e/). Run for real by .test/e2e/run_e2e.sh;
     # dry-running it here catches a dataset that no longer builds a DAG on every push.
-    ("e2e-dataset", ".test/e2e/config.yaml"),
+    ("e2e-dataset", E2E_DRYRUN_CONFIG),
 ]
 
 # The callsets Jasmine merges, in the order that fixes its SUPP_VEC bit order (`callsets`
@@ -292,7 +299,7 @@ def test_local_fastq_replaces_the_sra_download():
 
 def test_e2e_dataset_needs_no_network():
     """The end-to-end dataset downloads nothing: reads, reference and metadata are local."""
-    counts = parse_job_stats(run_dryrun(".test/e2e/config.yaml").stdout)
+    counts = parse_job_stats(run_dryrun(E2E_DRYRUN_CONFIG).stdout)
     assert "download_sra" not in counts
     assert "download_genome" not in counts
     assert counts["stage_local_fastq"] == 2
@@ -623,7 +630,7 @@ def test_each_individual_gets_its_own_read_group_and_final_vcf():
 
 @pytest.mark.parametrize(
     "configfile",
-    [None, ".test/config_bam.yaml", ".test/e2e/config.yaml"],
+    [None, ".test/config_bam.yaml", E2E_DRYRUN_CONFIG],
     ids=["default", "bam-mode", "e2e-dataset"],
 )
 def test_rule_all_targets_are_reachable(configfile):

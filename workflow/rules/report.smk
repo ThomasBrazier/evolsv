@@ -118,6 +118,11 @@ rule samplot_plot:
     An empty subset VCF is not an error: rules samplot_subset_* draw at most
     config[n_samplot] calls of that type and a callset may hold none. The index.html is
     then created empty, so the rule still satisfies rule all.
+
+    --command_file is set per job. samplot's default, samplot_vcf_cmds.tmp in the
+    working directory, is shared by every samplot_plot job (they all run from the repo
+    root), and samplot deletes it on exit: parallel jobs then failed with
+    FileNotFoundError: 'samplot_vcf_cmds.tmp'.
     """
     wildcard_constraints:
         # Without this, {svtype} would also match the `DUP_tmp` subset files.
@@ -143,8 +148,10 @@ rule samplot_plot:
             echo "No {wildcards.svtype} found." > {log}
             touch {output.index}
         else
+            mkdir --parents {params.outdir}
             samplot vcf \
             --vcf {input.subset} \
+            --command_file {params.outdir}/samplot_vcf_cmds.tmp \
             --plot_all \
             --threads {threads} \
             -d {params.outdir} \

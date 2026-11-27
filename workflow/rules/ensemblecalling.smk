@@ -163,6 +163,11 @@ rule cutesv:
 rule debreak:
     """
     SV calling with DeBreak
+
+    -t is raised to 2 when fewer threads are allocated: DeBreak builds its worker pool
+    as multiprocessing.Pool(threads // 2), so with 1 thread it asks for 0 processes and
+    crashes ("Number of processes must be at least 1"). This happens with --cores 1, or
+    with any profile that has no set-threads entry for debreak (profiles/ci).
     """
     input:
         bam="{wdir}/{sample}/bam/{genome}_{aligner}_sorted.bam",
@@ -196,7 +201,7 @@ rule debreak:
         --outpath {params.wdir}/{wildcards.sample}/debreak_{wildcards.aligner}/ \
         --rescue_large_ins \
         --rescue_dup \
-        -t {resources.cpus_per_task} \
+        -t $(( {resources.cpus_per_task} < 2 ? 2 : {resources.cpus_per_task} )) \
         --min_size {params.min_sv_size} \
         --min_support {params.min_coverage} --poa \
         --ref {input.fasta}

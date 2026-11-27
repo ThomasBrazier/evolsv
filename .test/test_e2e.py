@@ -111,9 +111,14 @@ def final_calls():
 
 def test_every_target_was_built():
     """A dry run after the real run finds nothing left to do: every rule-all target
-    exists and is up to date. Uses the DAG itself, so the list of targets cannot drift."""
+    exists and is up to date. Uses the DAG itself, so the list of targets cannot drift.
+
+    --rerun-triggers mtime: the question is whether every target was built and is newer
+    than its inputs. The default triggers also compare software envs, which needs
+    `conda` on PATH and the run's exact --conda-prefix, and is not what is tested here."""
     result = subprocess.run(
         ["snakemake", "-s", "workflow/Snakefile", "-n", "--profile", "profiles/ci"]
+        + ["--rerun-triggers", "mtime"]
         + ["--configfile", CONFIG],
         cwd=REPO_ROOT,
         capture_output=True,
