@@ -1,0 +1,5 @@
+# CI dry-run config: FASTQ entry point with reads from a local file (sample-sheet
+# fastq column) instead of an SRA download. See rule stage_local_fastq.
+samples: .test/fixtures/samples_local_fastq.tsv
+datadir: .test/fixtures/data/
+bigtmp: ""

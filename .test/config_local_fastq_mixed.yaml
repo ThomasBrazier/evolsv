@@ -1,0 +1,5 @@
+# CI dry-run config: FASTQ entry point, one run from a local file (sample-sheet
+# fastq column), mixed with one SRA run for the same individual.
+samples: .test/fixtures/samples_local_fastq_mixed.tsv
+datadir: .test/fixtures/data/
+bigtmp: ""

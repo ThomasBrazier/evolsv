@@ -292,6 +292,73 @@ if bam_mode:
         )
 
 
+if not bam_mode:
+    # FASTQ entry point. A row whose `fastq` column holds a path is a local run: rule
+    # stage_local_fastq exposes that file instead of rule download_sra fetching the run
+    # from SRA. The `sra` column stays the run ID (a label for a local run), so the
+    # per-run QC directories are named the same way for both sources, and local and SRA
+    # runs can be mixed in one sheet.
+    local_run_fastqs = {}
+    for _, row in samples.iterrows():
+        if not row["fastq"]:
+            continue
+        if not row["sra"]:
+            raise WorkflowError(
+                "Individual '{}' declares the local fastq '{}' in {} with an empty sra "
+                "column. In FASTQ mode the sra column is the run ID: give the local "
+                "run a label there (any name made of letters, digits, '.', '_' or "
+                "'-').".format(row["sample_name"], row["fastq"], config["samples"])
+            )
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", row["sra"]):
+            raise WorkflowError(
+                "Invalid run ID '{}' in {}. Use only letters, digits, '.', '_' "
+                "and '-'.".format(row["sra"], config["samples"])
+            )
+        path = check_readable_file(
+            row["fastq"],
+            f"fastq file for run '{row['sra']}'",
+        )
+        if local_run_fastqs.get(row["sra"], path) != path:
+            raise WorkflowError(
+                "Run '{}' is declared with two different fastq files in {}: '{}' and "
+                "'{}'.".format(
+                    row["sra"], config["samples"], local_run_fastqs[row["sra"]], path
+                )
+            )
+        local_run_fastqs[row["sra"]] = path
+
+    # A run must be either local or downloaded, never both: rule download_sra and rule
+    # stage_local_fastq write the same path, so their `run` domains must be disjoint.
+    downloaded_runs = [r for r in sra_runs if r not in local_run_fastqs]
+    mixed = sorted(
+        r
+        for r in local_run_fastqs
+        if any(not f for f in samples.loc[samples["sra"] == r, "fastq"])
+    )
+    if mixed:
+        raise WorkflowError(
+            "Run(s) {} appear in {} both with and without a local fastq. A run is "
+            "either local or downloaded from SRA.".format(
+                ", ".join("'{}'".format(r) for r in mixed), config["samples"]
+            )
+        )
+
+    # Where the reads come from changes nothing downstream, but it is logged rather than
+    # silent, so a run log says whether SRA was contacted.
+    if local_run_fastqs:
+        logger.info(
+            "Local fastq declared in {} for run(s) {}. They are used instead of an SRA "
+            "download (rule stage_local_fastq).".format(
+                config["samples"], ", ".join(sorted(local_run_fastqs))
+            )
+        )
+
+
+def run_constraint(runs):
+    """A `run` wildcard regex matching exactly these runs (never empty)."""
+    return "|".join(re.escape(r) for r in runs) if runs else "__no_run__"
+
+
 def get_mean_cov(summary_file):
 
     if not Path(summary_file).exists():

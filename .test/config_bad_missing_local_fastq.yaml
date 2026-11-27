@@ -1,0 +1,4 @@
+# CI dry-run config that must be rejected: see .test/setup_fixtures.sh for the sheet.
+samples: .test/fixtures/bad/samples_missing_local_fastq.tsv
+datadir: .test/fixtures/data/
+bigtmp: ""

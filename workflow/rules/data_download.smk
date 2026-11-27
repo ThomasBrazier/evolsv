@@ -7,6 +7,9 @@ if not bam_mode:
         """
         output:
             fastq=temp("{wdir}/{sample}/fastq/{run}_sra.fastq.gz"),
+        wildcard_constraints:
+            # Runs with a local fastq are staged by rule stage_local_fastq instead.
+            run=run_constraint(downloaded_runs),
         params:
             outdir=lambda wildcards, output: os.path.dirname(output.fastq),
         conda:
@@ -21,6 +24,35 @@ if not bam_mode:
             fastq-dump -v --gzip --outdir {params.outdir}/ {wildcards.run} &> {log}
             mv "{params.outdir}/{wildcards.run}.fastq.gz" "{output.fastq}" 2>> {log}
             """
+
+    if local_run_fastqs:
+
+        rule stage_local_fastq:
+            """
+            Expose a local fastq declared in the sample sheet (FASTQ mode, `fastq`
+            column) where rule download_sra would have written the SRA download, so
+            every downstream rule is unchanged.
+
+            The file is symlinked rather than copied: read sets routinely reach tens of
+            GB. temp() then removes the symlink only, never the user's file. `gzip -t`
+            runs first, so a truncated or uncompressed file fails here rather than deep
+            into read QC.
+            """
+            input:
+                fastq=lambda wildcards: local_run_fastqs[wildcards.run],
+            output:
+                fastq=temp("{wdir}/{sample}/fastq/{run}_sra.fastq.gz"),
+            wildcard_constraints:
+                run=run_constraint(sorted(local_run_fastqs)),
+            log:
+                "{wdir}/{sample}/logs/stage_local_fastq/{run}.log",
+            benchmark:
+                "{wdir}/{sample}/benchmarks/{run}.stage_local_fastq.tsv"
+            shell:
+                """
+                gzip -t {input.fastq} 2> {log}
+                ln -sf $(realpath {input.fastq}) {output.fastq}
+                """
 
 
 if reference_source == "local":

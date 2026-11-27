@@ -177,4 +177,40 @@ printf 'placeholder\n' > "$fixtures/${sample2}_reads.fastq.gz"
     printf '%s\t%s\t%s\n' "bad/name" "$sra" "$genome"
 } > "$bad/samples_bad_name.tsv"
 
+# ---------------------------------------------------------------------------
+# Sample sheets for the FASTQ entry point with local reads (fastq column)
+# ---------------------------------------------------------------------------
+
+# A genuine (tiny) gzip, so rule stage_local_fastq's `gzip -t` would accept it.
+printf '@r1\nACGT\n+\nIIII\n' | gzip -c > "$fixtures/${sample}_local_run1.fastq.gz"
+printf '@r1\nACGT\n+\nIIII\n' | gzip -c > "$fixtures/${sample}_local_run2.fastq.gz"
+
+# Both runs local: nothing is downloaded from SRA. The sra column is only a run label.
+{
+    printf 'sample_name\tsra\tgenome\tfastq\n'
+    printf '%s\t%s\t%s\t%s\n' "$sample" "LOCAL1" "$genome" "$fixtures/${sample}_local_run1.fastq.gz"
+    printf '%s\t%s\t%s\t%s\n' "$sample" "LOCAL2" "$genome" "$fixtures/${sample}_local_run2.fastq.gz"
+} > "$fixtures/samples_local_fastq.tsv"
+
+# One SRA run and one local run for the same individual.
+{
+    printf 'sample_name\tsra\tgenome\tfastq\n'
+    printf '%s\t%s\t%s\t\n' "$sample" "$sra" "$genome"
+    printf '%s\t%s\t%s\t%s\n' "$sample" "LOCAL1" "$genome" "$fixtures/${sample}_local_run1.fastq.gz"
+} > "$fixtures/samples_local_fastq_mixed.tsv"
+
+# --- failure modes -----------------------------------------------------------
+
+# A local fastq that does not exist.
+{
+    printf 'sample_name\tsra\tgenome\tfastq\n'
+    printf '%s\t%s\t%s\t%s\n' "$sample" "LOCAL1" "$genome" "$bad/does_not_exist_reads.fastq.gz"
+} > "$bad/samples_missing_local_fastq.tsv"
+
+# A local fastq with no run label in the sra column.
+{
+    printf 'sample_name\tsra\tgenome\tfastq\n'
+    printf '%s\t\t%s\t%s\n' "$sample" "$genome" "$fixtures/${sample}_local_run1.fastq.gz"
+} > "$bad/samples_local_fastq_no_run.tsv"
+
 echo "Wrote fixtures to $fixtures"

@@ -133,6 +133,8 @@ POSITIVE_CASES = [
     ("minimap2-only", ".test/config_minimap2_only.yaml"),
     ("ngmlr-only", ".test/config_ngmlr_only.yaml"),
     ("bam-mode-one-aligner", ".test/config_bam_one_aligner.yaml"),
+    ("local-fastq", ".test/config_local_fastq.yaml"),
+    ("local-fastq-mixed", ".test/config_local_fastq_mixed.yaml"),
 ]
 
 # The callsets Jasmine merges, in the order that fixes its SUPP_VEC bit order (`callsets`
@@ -273,6 +275,24 @@ def test_sample_sheet_drives_the_download_count():
     """A one-run sheet yields one download_sra job, not a hardcoded two."""
     counts = parse_job_stats(run_dryrun(".test/config_single_run.yaml").stdout)
     assert counts["download_sra"] == 1
+
+
+def test_local_fastq_replaces_the_sra_download():
+    """Runs with a local fastq are staged, not downloaded; read QC and mapping still run."""
+    counts = parse_job_stats(run_dryrun(".test/config_local_fastq.yaml").stdout)
+    assert "download_sra" not in counts
+    assert counts["stage_local_fastq"] == 2
+    for rule in ("longqc", "merge_fastq", "filter_reads_chopper", "minimap2", "ngmlr"):
+        assert rule in counts, f"{rule} missing from the local-fastq DAG"
+    assert counts["longqc"] == 2
+
+
+def test_local_and_sra_runs_can_be_mixed():
+    """One sheet may combine an SRA run and a local run for the same individual."""
+    counts = parse_job_stats(run_dryrun(".test/config_local_fastq_mixed.yaml").stdout)
+    assert counts["download_sra"] == 1
+    assert counts["stage_local_fastq"] == 1
+    assert counts["merge_fastq"] == 1
 
 
 def test_bam_mode_stages_bams_and_skips_alignment():
@@ -643,6 +663,16 @@ NEGATIVE_CASES = [
             "The sequence_report file '.test/fixtures/bad/does_not_exist_sequence_report.jsonl' "
             "declared in the config file does not exist"
         ),
+    ),
+    (
+        "missing-local-fastq",
+        ".test/config_bad_missing_local_fastq.yaml",
+        "The fastq file for run 'LOCAL1'",
+    ),
+    (
+        "local-fastq-without-run-id",
+        ".test/config_bad_local_fastq_no_run.yaml",
+        "with an empty sra column",
     ),
 ]
 

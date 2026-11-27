@@ -36,6 +36,7 @@ default-resources:
 set-threads:
   # Data acquisition. Single-threaded: network- and I/O-bound.
   download_sra: 1
+  stage_local_fastq: 1 # FASTQ mode, local fastq: symlink only
   download_genome: 1
   stage_genome: 1 # local reference_fasta + sequence_report only
   stage_assembly_data_report: 1
@@ -118,6 +119,8 @@ set-threads:
 # values here from a real run.
 set-resources:
   download_sra:
+    mem_mb: attempt * 2000
+  stage_local_fastq:
     mem_mb: attempt * 2000
   download_genome:
     mem_mb: attempt * 2000
