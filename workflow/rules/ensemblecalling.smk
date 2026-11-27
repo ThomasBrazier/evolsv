@@ -61,6 +61,10 @@ rule svim:
 rule sniffles:
     """
     SV calling with Sniffles
+
+    --all-contigs: Sniffles 2 skips every contig shorter than 1 Mb by default, silently,
+    so it contributed nothing on small chromosomes (MT, microchromosomes) while the other
+    callers did. Found by the end-to-end test, whose contigs are all under 1 Mb.
     """
     input:
         bam="{wdir}/{sample}/bam/{genome}_{aligner}_sorted.bam",
@@ -99,7 +103,8 @@ rule sniffles:
         --mapq {params.mapq} \
         --cluster-binsize {params.cluster_binsize} \
         --qc-coverage {params.min_coverage} \
-        --output-rnames
+        --output-rnames \
+        --all-contigs
         # Consistent renaming of VCF header with sample id
         bcftools reheader --samples {input.sampleids} --output {output.vcf_raw} {output.vcf}
         bcftools view -f PASS --output-file {output.vcf_renamed} {output.vcf_raw}
@@ -477,6 +482,11 @@ rule basic_filter:
     After genotyping, apply basic filtering on the genotypes
     Filter DEPTH (min/amx DEPTH DP and min AD)
     Filter max SV size
+
+    min_alt_depth is tested on the ALT read count, FMT/AD[0:1] (sample 0, AD value 1).
+    It used to be MIN(AD), the minimum over the REF and ALT counts, which removed every
+    homozygous-alternative call: a correct 1/1 genotype has a REF count of ~0. Found by
+    the end-to-end test (.test/e2e/), where all homozygous planted SVs were lost here.
     """
     input:
         vcf="{wdir}/{sample}/genotype/{genome}_{aligner}_{caller}_genotype.vcf",
@@ -495,8 +505,8 @@ rule basic_filter:
         max_depth=config["max_depth"],
     shell:
         """
-        # bcftools filter -e "SVLEN > {params.max_sv_size} || MIN(AD) < {params.min_alt_depth} || MIN(DP) < {params.min_depth} || MAX(DP) > {params.max_depth}" -o {output.vcf} -O v {input.vcf}
-        bcftools filter -e "SVLEN > {params.max_sv_size} || MIN(AD) < {params.min_alt_depth} || MIN(DP) < {params.min_depth}" -o {output.vcf} -O v {input.vcf}
+        # bcftools filter -e "SVLEN > {params.max_sv_size} || FMT/AD[0:1] < {params.min_alt_depth} || MIN(DP) < {params.min_depth} || MAX(DP) > {params.max_depth}" -o {output.vcf} -O v {input.vcf}
+        bcftools filter -e "SVLEN > {params.max_sv_size} || FMT/AD[0:1] < {params.min_alt_depth} || MIN(DP) < {params.min_depth}" -o {output.vcf} -O v {input.vcf}
         """
 
 
