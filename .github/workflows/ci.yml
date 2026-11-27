@@ -248,6 +248,21 @@ jobs:
           --profile profiles/ci --use-conda --conda-prefix ~/.evolsv-conda
           --cores 1 --conda-create-envs-only
 
+      # A partial restore-keys hit brings back env dirs built from older versions of the
+      # env files. Without pruning, each save would carry them forward and the cache
+      # would grow towards GitHub's 10 GB limit. --conda-cleanup-envs deletes every env
+      # that no job of the DAG uses, so the DAG must be the full workflow: it is built
+      # against an empty scratch datadir. Against existing results, the DAG would have
+      # no jobs left and every env would count as unused.
+      - name: Prune conda envs the current env files no longer use
+        if: steps.conda-cache.outputs.cache-hit != 'true'
+        shell: bash -el {0}
+        run: >-
+          snakemake -s workflow/Snakefile --configfile .test/e2e/config.yaml
+          --config datadir=${{ runner.temp }}/e2e-env-prune/
+          --profile profiles/ci --use-conda --conda-prefix ~/.evolsv-conda
+          --cores 1 --conda-cleanup-envs
+
       # Saved right after the install, not at the end of the job, so a pipeline
       # failure does not throw away a good set of envs.
       - name: Save per-rule conda envs
