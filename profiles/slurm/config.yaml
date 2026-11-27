@@ -42,6 +42,7 @@ set-threads:
   stage_assembly_data_report: 1
   check_reference_names: 1
   sample_ids: 1
+  save_config: 1 # writes one YAML file
   merge_fastq: 1
   # Pre-aligned BAM input (start_from_bam). Symlinking only, no computation.
   stage_bam: 1

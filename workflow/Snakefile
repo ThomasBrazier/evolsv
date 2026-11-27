@@ -5,6 +5,8 @@ Pipeline for calling and genotyping Structural Variants from long-read sequencin
 import os
 import re
 
+import yaml
+
 from snakemake.exceptions import WorkflowError
 
 
@@ -139,6 +141,8 @@ include: "rules/annotate.smk"
 
 rule all:
     input:
+        # Provenance: the effective config of this run (rule save_config).
+        f"{wdir}/genome/{genome}_config.yaml",
         per_individual("{wdir}/{sample}/{genome}_final.vcf.gz"),
         per_individual("{wdir}/{sample}/{genome}_final_light.vcf.gz"),
         # Per-callset genotyped VCFs, bgzipped by rule gzip_genotype once the final VCF exists.

@@ -73,7 +73,6 @@ if reference_source == "local":
         output:
             fasta="{wdir}/genome/{genome}.fna",
             fai="{wdir}/genome/{genome}.fna.fai",
-            config="{wdir}/genome/{genome}_config.yaml",
             sequence_report="{wdir}/genome/{genome}_sequence_report.jsonl",
         conda:
             "../envs/samtools.yaml"
@@ -85,7 +84,6 @@ if reference_source == "local":
             ln -sf $(realpath {input.fasta}) {output.fasta}
             samtools faidx {output.fasta}
             cp {input.sequence_report} {output.sequence_report}
-            cp config/config.yaml {output.config}
             """
 
     if assembly_data_report:
@@ -122,7 +120,6 @@ else:
             "{wdir}/genome/{genome}.fna",
             "{wdir}/genome/{genome}.fna.fai",
             temp("{wdir}/genome/{genome}.zip"),
-            "{wdir}/genome/{genome}_config.yaml",
             "{wdir}/genome/{genome}_assembly_data_report.jsonl",
             "{wdir}/genome/{genome}_sequence_report.jsonl",
         conda:
@@ -157,8 +154,43 @@ else:
 
             cp {params.wdir}/genome/ncbi_dataset/data/assembly_data_report.jsonl {params.wdir}/genome/{params.genome}_assembly_data_report.jsonl
             cp {params.wdir}/genome/ncbi_dataset/data/{params.genome}/sequence_report.jsonl {params.wdir}/genome/{params.genome}_sequence_report.jsonl
-            cp config/config.yaml {params.wdir}/genome/{params.genome}_config.yaml
             """
+
+
+rule save_config:
+    """
+    Record the configuration this run actually used, for provenance.
+
+    This is the merged config dict as the workflow sees it: config/config.yaml, then
+    every --configfile and --config override on top, plus the defaults filled in from
+    the sequencing_technology preset (TECH_PRESETS in rules/common.smk). A plain copy
+    of config/config.yaml, as was written before, missed all of those.
+
+    The YAML is passed as a param, so a config change makes snakemake rewrite this
+    file (params rerun trigger). Nothing reads it, so that rerun never cascades.
+    """
+    output:
+        "{wdir}/genome/{genome}_config.yaml",
+    params:
+        configfiles=lambda wildcards: [str(f) for f in workflow.configfiles],
+        effective=lambda wildcards: yaml.safe_dump(
+            dict(config), sort_keys=False, default_flow_style=False
+        ),
+    run:
+        with open(output[0], "w") as f:
+            f.write(
+                "# Effective configuration of this run, written by rule save_config.\n"
+            )
+            # workflow.configfiles does not list files in precedence order, so none is
+            # claimed: --configfile files and --config values override config/config.yaml.
+            f.write(
+                "# Config files loaded (--configfile overrides config/config.yaml;\n"
+            )
+            f.write("# --config values override both):\n")
+            for configfile in params.configfiles:
+                f.write(f"#   {configfile}\n")
+            f.write(params.effective)
+
 
 
 rule sample_ids:
