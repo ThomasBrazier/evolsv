@@ -2,9 +2,11 @@ name: Tests
 
 # CI scope: this workflow checks that the DAG builds for every supported dataset shape,
 # that bad input is still rejected at DAG-construction time, and that every conda env
-# referenced by a rule still resolves. It never runs the pipeline for real — that needs
-# an SRA download, an NCBI assembly and hours of alignment/calling. A green run means
-# "the workflow parses and its envs are installable", not "the results are correct".
+# referenced by a rule still resolves. The EndToEnd job also runs the whole pipeline for
+# real, on the small simulated dataset in .test/e2e/ (no network access needed), and
+# checks the calls against its truth set. A green EndToEnd means "every tool runs and
+# the planted SVs are recovered on synthetic HiFi-like data", not "the results are
+# correct on real data": the dataset is random sequence with a crude read model.
 #
 # Two levels of conda checking:
 #   CondaSolve   - every push/PR. Resolves the dependency graph without downloading.
@@ -191,3 +193,74 @@ jobs:
         if: matrix.env == 'workflow/envs/sniffles.yaml'
         shell: bash -el {0}
         run: micromamba run -n probe python -m pip show sniffles2-plot
+
+  EndToEnd:
+    # Runs the whole workflow on the committed simulated dataset (.test/e2e/), with
+    # every per-rule conda env really installed, then checks the outputs against the
+    # dataset's truth set (.test/test_e2e.py). Same script as a local install check.
+    name: End-to-end run on the simulated dataset
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      # The per-rule envs take several GB (Renv pulls texlive-core, truvari pulls
+      # repeatmasker). The runner's preinstalled SDKs are not needed here.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: .test/e2e/envs/runner.yaml
+          cache-environment: true
+
+      # Snakemake names each env directory after a hash of the env file and of the
+      # prefix path, so the prefix must be the same on every run for a cache hit to be
+      # reused. restore-keys lets a PR that changes one env file reuse all the others:
+      # only the changed env is rebuilt.
+      - name: Restore per-rule conda envs
+        id: conda-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.evolsv-conda
+          key: evolsv-conda-${{ runner.os }}-${{ hashFiles('workflow/envs/**') }}
+          restore-keys: evolsv-conda-${{ runner.os }}-
+
+      - name: Install per-rule conda envs
+        shell: bash -el {0}
+        run: >-
+          snakemake -s workflow/Snakefile --configfile .test/e2e/config.yaml
+          --profile profiles/ci --use-conda --conda-prefix ~/.evolsv-conda
+          --cores 1 --conda-create-envs-only
+
+      # Saved right after the install, not at the end of the job, so a pipeline
+      # failure does not throw away a good set of envs.
+      - name: Save per-rule conda envs
+        if: steps.conda-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.evolsv-conda
+          key: evolsv-conda-${{ runner.os }}-${{ hashFiles('workflow/envs/**') }}
+
+      - name: Run the workflow and check the results
+        shell: bash -el {0}
+        run: bash .test/e2e/run_e2e.sh --cores 4 --conda-prefix ~/.evolsv-conda --skip-install
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            .test/e2e/results/**/logs/
+            .snakemake/log/
+          if-no-files-found: ignore

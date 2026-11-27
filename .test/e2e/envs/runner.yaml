@@ -1,0 +1,15 @@
+# Environment that drives the end-to-end test (.test/e2e/run_e2e.sh), locally and in
+# CI. Same snakemake pin as workflow/envs/ci.yaml, plus a `conda` binary: snakemake
+# --use-conda shells out to `conda` to build the per-rule envs, and micromamba alone
+# does not provide one. Not referenced by any rule, so .test/list_envs.py ignores it.
+name: evolsv-e2e
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - snakemake=8.29.3
+  - conda=24.11.1
+  - pandas
+  - pytest
+  - pyyaml
