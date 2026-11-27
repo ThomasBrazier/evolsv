@@ -331,7 +331,9 @@ rule genotype_svim:
         vcf_temp=temp(
             "{wdir}/{sample}/genotype/{genome}_{aligner}_svim_genotype_tmp.vcf"
         ),
-        vcf_renamed=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_svim_genotype.vcf"),
+        vcf_renamed=temp(
+            "{wdir}/{sample}/genotype/{genome}_{aligner}_svim_genotype.vcf"
+        ),
         gfa=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_svim.gfa"),
         gaf=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_svim.gaf"),
         aln="{wdir}/{sample}/genotype/{genome}_{aligner}_svim_informative_aln.json",
@@ -371,7 +373,9 @@ rule genotype_cutesv:
         vcf_temp=temp(
             "{wdir}/{sample}/genotype/{genome}_{aligner}_cutesv_genotype_tmp.vcf"
         ),
-        vcf_renamed=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_cutesv_genotype.vcf"),
+        vcf_renamed=temp(
+            "{wdir}/{sample}/genotype/{genome}_{aligner}_cutesv_genotype.vcf"
+        ),
         gfa=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_cutesv.gfa"),
         gaf=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_cutesv.gaf"),
         aln="{wdir}/{sample}/genotype/{genome}_{aligner}_cutesv_informative_aln.json",
@@ -411,7 +415,9 @@ rule genotype_sniffles:
         vcf_temp=temp(
             "{wdir}/{sample}/genotype/{genome}_{aligner}_sniffles_genotype_tmp.vcf"
         ),
-        vcf_renamed=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_sniffles_genotype.vcf"),
+        vcf_renamed=temp(
+            "{wdir}/{sample}/genotype/{genome}_{aligner}_sniffles_genotype.vcf"
+        ),
         gfa=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_sniffles.gfa"),
         gaf=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_sniffles.gaf"),
         aln="{wdir}/{sample}/genotype/{genome}_{aligner}_sniffles_informative_aln.json",
@@ -451,7 +457,9 @@ rule genotype_debreak:
         vcf_temp=temp(
             "{wdir}/{sample}/genotype/{genome}_{aligner}_debreak_genotype_tmp.vcf"
         ),
-        vcf_renamed=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_debreak_genotype.vcf"),
+        vcf_renamed=temp(
+            "{wdir}/{sample}/genotype/{genome}_{aligner}_debreak_genotype.vcf"
+        ),
         gfa=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_debreak.gfa"),
         gaf=temp("{wdir}/{sample}/genotype/{genome}_{aligner}_debreak.gaf"),
         aln="{wdir}/{sample}/genotype/{genome}_{aligner}_debreak_informative_aln.json",
