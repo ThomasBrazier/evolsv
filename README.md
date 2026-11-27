@@ -36,6 +36,44 @@ conda env create -f workflow/envs/snakemake.yaml
 conda activate snakemake
 ```
 
+### Testing your installation
+
+The repository ships a small simulated dataset (`.test/e2e/dataset/`, about 3 MB). An end-to-end test installs every conda environment of the workflow, runs the whole pipeline on that dataset and checks the results against the SVs planted in it. It needs no network access beyond the conda channels, no SRA download and no NCBI download. CI runs the same script on every push and pull request (the `EndToEnd` job in `.github/workflows/ci.yml`).
+
+1. Create and activate the test runner environment. It pins snakemake 8.29.3 and provides the `conda` binary that `--use-conda` needs (micromamba alone does not):
+
+   ```
+   conda env create -f .test/e2e/envs/runner.yaml    # or: micromamba create -f .test/e2e/envs/runner.yaml
+   conda activate evolsv-e2e
+   ```
+
+2. From the root of the repository, run the test:
+
+   ```
+   bash .test/e2e/run_e2e.sh
+   ```
+
+   It does three things, in order:
+   1. **Installs every conda environment** (`snakemake --use-conda --conda-create-envs-only`). This is the slow step on a first run, and it needs several GB of disk: Renv pulls texlive-core and truvari pulls repeatmasker.
+   2. **Runs the workflow** on the simulated dataset, with results in `.test/e2e/results/`.
+   3. **Checks the outputs** with `pytest .test/test_e2e.py`.
+
+   Options:
+   * `--cores N`: cores for the run (default 4). LongQC needs at least 4.
+   * `--conda-prefix DIR`: where to build the environments. Reuse the same directory across runs to skip reinstalling them.
+   * `--skip-install`: skip step 1, when the environments already exist.
+
+3. A pass ends with `pytest` reporting every test of `.test/test_e2e.py` as passed. It also prints the recall of the planted SVs, per SV type, and the precision of the final callset.
+
+To run the test again, first remove `.test/e2e/results/`. The script refuses to start while that directory exists, because snakemake would otherwise treat the old outputs as up to date and test nothing.
+
+What a pass proves, and what it doesn't:
+* It proves that every rule runs with its conda environment, that every target of `rule all` is produced, that the final VCF keeps only the autosomes (X and MT carry planted SVs that must not reach it), and that the planted deletions and insertions on the autosomes are recovered: recall must be at least 0.5, matching calls within 500 bp and a 0.7 size ratio.
+* It doesn't measure accuracy on real data. The genome is random sequence, with no repeats, so mappability is uniform. The reads come from a simple simulator, about 99.85% accurate with uniform errors, that does not reproduce the PacBio HiFi error profile. The 0.5 recall bar is a smoke test, not a benchmark.
+* Only the FASTQ entry point is run, from local reads. The SRA and NCBI downloads, the `start_from_bam` entry point and `sequencing_technology: ont` are covered by the dry-run tests only (`pytest .test/`).
+
+How the dataset was built, and how to regenerate it, is described in `.test/e2e/README.md`.
+
 
 ## New features coming
 
@@ -56,6 +94,14 @@ All these changes are being implemented in the `caterpillar` branch.
 There are three config files to set up your analysis:
 * `config/config.yaml`, where you specify the working directory and all the settings for the different tools.
 * `config/samples.tsv`, a three columns data frame to specify the sample name, the SRA accessions and the reference genome accession. Use one row per SRA run. The `sample_name` column identifies the individual (must be the same name as in the BAM/CRAM file if provided): rows with the same `sample_name` are the runs of one individual, and their reads are merged. The sheet can contain many individuals, but all rows must use the same genome accession. A `sample_name` can contain only letters, digits, `.`, `_` and `-`, because it becomes a directory name.
+
+  **Reads already on disk.** An optional fourth column, `fastq`, points a run at a local gzipped FASTQ instead of the SRA. The `sra` column then becomes only a label for the run (letters, digits, `.`, `_` and `-`), which names that run's QC outputs. Nothing is downloaded for that run: rule `stage_local_fastq` symlinks the file in place of the download, after checking it with `gzip -t`. Read QC, filtering and both alignments run as usual. Local runs and SRA runs (empty `fastq`) can be mixed in one sheet, even for one individual:
+
+  ```
+  sample_name	sra	genome	fastq
+  SAMEA8724893	ERR10287556	GCA_947247005.1
+  SAMEA8724893	MYRUN1	GCA_947247005.1	/path/to/run1.fastq.gz
+  ```
 * a profile under `profiles/`, specifying resources for each rule (number of cpus, memory, runtime) and how jobs reach your job scheduler. One is shipped per scheduler:
 
 | Profile | Scheduler | Executor |
