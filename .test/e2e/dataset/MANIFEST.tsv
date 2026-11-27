@@ -1,0 +1,15 @@
+key	value
+seed	42
+python	3.14.4
+genome	GCA_999999999.1
+n_svs	35
+depth_per_run	15
+error_rate	0.0015
+md5:ref.fna	fb65d582e6102f74884cec53b62f895b
+md5:sequence_report.jsonl	9d37ea05d034159cb7a7d97c6b198464
+md5:assembly_data_report.jsonl	baaeb47b10d1d1b44f683b3d2f0450bc
+md5:truth.vcf	a0e32f373c98e15e8232ebc24c09710f
+md5_uncompressed:run1.fastq.gz	706d7a2f99b4f6d335780e688de2d321
+bytes:run1.fastq.gz	1507296
+md5_uncompressed:run2.fastq.gz	61614aee99a27995cc23fc83cd2d2412
+bytes:run2.fastq.gz	1517509

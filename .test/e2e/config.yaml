@@ -1,0 +1,20 @@
+# End-to-end test config: the simulated dataset under .test/e2e/dataset/, run for real by
+# .test/e2e/run_e2e.sh. Nothing is downloaded: the reads come from the sample sheet's
+# fastq column (rule stage_local_fastq), the reference and its metadata from local files
+# (rule stage_genome).
+#
+# Only the keys that differ from config/config.yaml are listed; snakemake applies this
+# file on top of the `configfile:` in workflow/Snakefile. Paths are relative to the repo
+# root, where snakemake must be run from.
+samples: .test/e2e/samples.tsv
+datadir: .test/e2e/results/
+bigtmp: ""
+
+reference_fasta: .test/e2e/dataset/ref.fna
+sequence_report: .test/e2e/dataset/sequence_report.jsonl
+assembly_data_report: .test/e2e/dataset/assembly_data_report.jsonl
+
+# The dataset is ~30 SVs, so a 100-SV plot sample would just plot them all.
+n_samplot: 5
+# 326 kb of genome: 1 kb windows would give only ~300 coverage bins.
+mosdepth_windows_size: 500

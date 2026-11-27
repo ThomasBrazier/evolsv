@@ -135,6 +135,9 @@ POSITIVE_CASES = [
     ("bam-mode-one-aligner", ".test/config_bam_one_aligner.yaml"),
     ("local-fastq", ".test/config_local_fastq.yaml"),
     ("local-fastq-mixed", ".test/config_local_fastq_mixed.yaml"),
+    # The committed end-to-end dataset (.test/e2e/). Run for real by .test/e2e/run_e2e.sh;
+    # dry-running it here catches a dataset that no longer builds a DAG on every push.
+    ("e2e-dataset", ".test/e2e/config.yaml"),
 ]
 
 # The callsets Jasmine merges, in the order that fixes its SUPP_VEC bit order (`callsets`
@@ -285,6 +288,15 @@ def test_local_fastq_replaces_the_sra_download():
     for rule in ("longqc", "merge_fastq", "filter_reads_chopper", "minimap2", "ngmlr"):
         assert rule in counts, f"{rule} missing from the local-fastq DAG"
     assert counts["longqc"] == 2
+
+
+def test_e2e_dataset_needs_no_network():
+    """The end-to-end dataset downloads nothing: reads, reference and metadata are local."""
+    counts = parse_job_stats(run_dryrun(".test/e2e/config.yaml").stdout)
+    assert "download_sra" not in counts
+    assert "download_genome" not in counts
+    assert counts["stage_local_fastq"] == 2
+    assert counts["stage_genome"] == 1
 
 
 def test_local_and_sra_runs_can_be_mixed():
@@ -609,7 +621,11 @@ def test_each_individual_gets_its_own_read_group_and_final_vcf():
         assert final in result.stdout, f"{final} is not scheduled"
 
 
-@pytest.mark.parametrize("configfile", [None, ".test/config_bam.yaml"], ids=["default", "bam-mode"])
+@pytest.mark.parametrize(
+    "configfile",
+    [None, ".test/config_bam.yaml", ".test/e2e/config.yaml"],
+    ids=["default", "bam-mode", "e2e-dataset"],
+)
 def test_rule_all_targets_are_reachable(configfile):
     """Every group of `rule all` inputs has its terminal rule scheduled, in both modes."""
     counts = parse_job_stats(run_dryrun(configfile).stdout)

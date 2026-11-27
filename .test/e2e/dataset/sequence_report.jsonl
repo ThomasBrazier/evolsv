@@ -1,0 +1,4 @@
+{"assemblyAccession": "GCA_999999999.1", "chrName": "1", "role": "assembled-molecule", "length": 150000, "genbankAccession": "OZ000001.1", "assignedMoleculeLocationType": "Chromosome"}
+{"assemblyAccession": "GCA_999999999.1", "chrName": "2", "role": "assembled-molecule", "length": 100000, "genbankAccession": "OZ000002.1", "assignedMoleculeLocationType": "Chromosome"}
+{"assemblyAccession": "GCA_999999999.1", "chrName": "X", "role": "assembled-molecule", "length": 60000, "genbankAccession": "OZ000003.1", "assignedMoleculeLocationType": "Chromosome"}
+{"assemblyAccession": "GCA_999999999.1", "chrName": "MT", "role": "assembled-molecule", "length": 16000, "genbankAccession": "OZ000004.1", "assignedMoleculeLocationType": "Mitochondrion"}
