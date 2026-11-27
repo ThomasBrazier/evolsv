@@ -40,12 +40,14 @@ conda activate snakemake
 
 The repository ships a small simulated dataset (`.test/e2e/dataset/`, about 3 MB). An end-to-end test installs every conda environment of the workflow, runs the whole pipeline on that dataset and checks the results against the SVs planted in it. It needs no network access beyond the conda channels, no SRA download and no NCBI download. CI runs the same script on every push and pull request (the `EndToEnd` job in `.github/workflows/ci.yml`).
 
-1. Create and activate the test runner environment. It pins snakemake 8.29.3 and provides the `conda` binary that `--use-conda` needs (micromamba alone does not):
+1. Create and activate the `snakemake` environment, the same one used to run the pipeline (see above; it also provides `pytest`). Skip this step if you already have it.
 
    ```
-   conda env create -f .test/e2e/envs/runner.yaml    # or: micromamba create -f .test/e2e/envs/runner.yaml
-   conda activate evolsv-e2e
+   conda env create -f workflow/envs/snakemake.yaml
+   conda activate snakemake
    ```
+
+   Snakemake builds the per-rule environments by calling `conda`, so a `conda` binary must be on your `PATH`. Any conda or Miniforge installation provides one; micromamba alone does not.
 
 2. From the root of the repository, run the test:
 

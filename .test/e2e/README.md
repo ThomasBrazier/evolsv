@@ -11,9 +11,8 @@ A small simulated dataset on which the whole workflow runs for real, with a know
 | `dataset/MANIFEST.tsv` | Seed, Python version and checksums of everything above |
 | `samples.tsv` | Sample sheet: the two runs as local `fastq` files |
 | `config.yaml` | Overrides of `config/config.yaml` for this dataset (local reference and metadata, small `n_samplot`) |
-| `envs/runner.yaml` | Env that drives the test: snakemake 8.29.3 plus `conda` |
 | `generate_data.py` | The generator |
-| `run_e2e.sh` | Installs the envs, runs the workflow, runs `.test/test_e2e.py` |
+| `run_e2e.sh` | Installs the envs, runs the workflow, runs `.test/test_e2e.py`. Uses the pipeline's own `workflow/envs/snakemake.yaml` env |
 
 ## The contigs
 

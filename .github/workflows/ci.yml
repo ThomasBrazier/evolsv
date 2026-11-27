@@ -218,10 +218,16 @@ jobs:
           docker-images: true
           swap-storage: false
 
-      - uses: mamba-org/setup-micromamba@v2
+      # The same snakemake env a user runs the pipeline from (README, "Installing the
+      # pipeline"), so the test checks the install path users actually follow.
+      # Miniforge rather than micromamba: snakemake --use-conda shells out to `conda`
+      # to build the per-rule envs, and micromamba does not provide that binary.
+      - uses: conda-incubator/setup-miniconda@v3
         with:
-          environment-file: .test/e2e/envs/runner.yaml
-          cache-environment: true
+          miniforge-version: latest
+          environment-file: workflow/envs/snakemake.yaml
+          activate-environment: snakemake
+          conda-remove-defaults: true
 
       # Snakemake names each env directory after a hash of the env file and of the
       # prefix path, so the prefix must be the same on every run for a cache hit to be

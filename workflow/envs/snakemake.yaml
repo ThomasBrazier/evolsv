@@ -6,4 +6,5 @@ dependencies:
   - snakemake=8.29.3
   - snakemake-executor-plugin-slurm=1.2.1
   - snakemake-executor-plugin-cluster-generic=1.0.9
-
+  # Runs the test suites, including the end-to-end install test (.test/e2e/run_e2e.sh)
+  - pytest=8.4.1

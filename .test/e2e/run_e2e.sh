@@ -3,9 +3,10 @@
 # dataset in .test/e2e/dataset/, then check the outputs against its truth set.
 #
 # Used both to check a local install and by the EndToEnd job in .github/workflows/ci.yml.
-# Needs snakemake and conda on PATH, e.g. from the runner env:
-#     micromamba create -n evolsv-e2e -f .test/e2e/envs/runner.yaml
-#     micromamba activate evolsv-e2e
+# Uses the same snakemake env as a real run (workflow/envs/snakemake.yaml), and needs a
+# `conda` binary on PATH for --use-conda (any conda or Miniforge install provides one):
+#     conda env create -f workflow/envs/snakemake.yaml
+#     conda activate snakemake
 #     bash .test/e2e/run_e2e.sh
 #
 # Options:
@@ -47,9 +48,10 @@ done
 # workflow/scripts/..., so snakemake must run from the repo root.
 cd "$(dirname "$0")/../.."
 
-for tool in snakemake conda; do
+for tool in snakemake conda pytest; do
     if ! command -v "$tool" > /dev/null; then
-        echo "$tool not found on PATH. Activate the env from .test/e2e/envs/runner.yaml." >&2
+        echo "$tool not found on PATH. Activate the env from workflow/envs/snakemake.yaml" >&2
+        echo "(snakemake, pytest); conda comes with any conda or Miniforge install." >&2
         exit 1
     fi
 done
