@@ -40,10 +40,9 @@ conda activate snakemake
 
 The repository ships a small simulated dataset (`.test/e2e/dataset/`, about 3 MB). An end-to-end test installs every conda environment of the workflow, runs the whole pipeline on that dataset and checks the results against the SVs planted in it. It needs no network access beyond the conda channels, no SRA download and no NCBI download. CI runs the same script on every push and pull request (the `EndToEnd` job in `.github/workflows/ci.yml`).
 
-1. Create and activate the `snakemake` environment, the same one used to run the pipeline (see above; it also provides `pytest`). Skip this step if you already have it.
+1. Activate the `snakemake` environment, the same one used to run the pipeline (see above; it also provides `pytest`).
 
    ```
-   conda env create -f workflow/envs/snakemake.yaml
    conda activate snakemake
    ```
 
@@ -56,8 +55,8 @@ The repository ships a small simulated dataset (`.test/e2e/dataset/`, about 3 MB
    ```
 
    It does three things, in order:
-   1. **Installs every conda environment** (`snakemake --use-conda --conda-create-envs-only`). This is the slow step on a first run, and it needs several GB of disk: Renv pulls texlive-core and truvari pulls repeatmasker.
-   2. **Runs the workflow** on the simulated dataset, with results in `.test/e2e/results/`.
+   1. **Installs every conda environment** (`snakemake --use-conda --conda-create-envs-only`). This is the slow step on a first run. On the 8-core machine it was tested on, the install took about 31 minutes and 13 GB of disk (Renv pulls texlive-core and truvari pulls repeatmasker).
+   2. **Runs the workflow** on the simulated dataset, with results in `.test/e2e/results/`. A failing rule doesn't stop the others (`--keep-going`), so a single run reports every broken rule.
    3. **Checks the outputs** with `pytest .test/test_e2e.py`.
 
    Options:
@@ -65,7 +64,18 @@ The repository ships a small simulated dataset (`.test/e2e/dataset/`, about 3 MB
    * `--conda-prefix DIR`: where to build the environments. Reuse the same directory across runs to skip reinstalling them.
    * `--skip-install`: skip step 1, when the environments already exist.
 
-3. A pass ends with `pytest` reporting every test of `.test/test_e2e.py` as passed. It also prints the recall of the planted SVs, per SV type, and the precision of the final callset.
+3. A pass ends with `pytest` reporting every test of `.test/test_e2e.py` as passed. It also prints the recall of the planted SVs, per SV type, and the precision of the final callset. The last verified run printed:
+
+   ```
+   type    truth  found  recall
+   DEL        10     10    1.00
+   INS         9      9    1.00
+   DUP         5      5    1.00
+   INV         3      3    1.00
+   calls: 30, matched: 27, precision: 0.90
+   ```
+
+   If a rule fails, its log is under `.test/e2e/results/GCA_999999999.1/SIM01/logs/`.
 
 To run the test again, first remove `.test/e2e/results/`. The script refuses to start while that directory exists, because snakemake would otherwise treat the old outputs as up to date and test nothing.
 

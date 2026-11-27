@@ -37,6 +37,20 @@ Limitations to keep in mind when reading a result:
 * The read model is not the PacBio HiFi error profile: it has no homopolymer bias, and its qualities are far more informative than real ones.
 * The 0.5 DEL+INS recall bar in `.test/test_e2e.py` was fixed before the first run. It is a smoke test, not a benchmark. Don't lower it to make a failing run pass: find out why recall dropped.
 
+## What the test has caught
+
+The first real run of this dataset failed in five rules, none of which a dry run can detect:
+
+| Rule | Problem | Fix |
+|---|---|---|
+| `debreak` | DeBreak sizes its pool as `threads // 2`, so 1 thread crashed it | `-t` is at least 2 |
+| `samtools_stats` | gnuplot could not load `libGL.so.1` on a headless machine | `libgl` added to `envs/samtools.yaml` |
+| `samplot_plot` | parallel jobs shared, and deleted, one `samplot_vcf_cmds.tmp` | one `--command_file` per job |
+| `basic_filter` | `MIN(AD)` over REF and ALT removed every homozygous SV | filter on the ALT count, `FMT/AD[0:1]` |
+| `sniffles` | Sniffles 2 silently skips contigs under 1 Mb | `--all-contigs` |
+
+The last two change results on real data as well: the pipeline now keeps homozygous SVs, and Sniffles now calls SVs on small chromosomes.
+
 ## Regenerating the dataset
 
 From the repo root:
