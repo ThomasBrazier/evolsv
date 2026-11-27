@@ -176,21 +176,13 @@ rule save_config:
         effective=lambda wildcards: yaml.safe_dump(
             dict(config), sort_keys=False, default_flow_style=False
         ),
-    run:
-        with open(output[0], "w") as f:
-            f.write(
-                "# Effective configuration of this run, written by rule save_config.\n"
-            )
-            # workflow.configfiles does not list files in precedence order, so none is
-            # claimed: --configfile files and --config values override config/config.yaml.
-            f.write(
-                "# Config files loaded (--configfile overrides config/config.yaml;\n"
-            )
-            f.write("# --config values override both):\n")
-            for configfile in params.configfiles:
-                f.write(f"#   {configfile}\n")
-            f.write(params.effective)
-
+    conda:
+        # Any env with Python: the script only needs the standard library.
+        "../envs/bamcheck.yaml"
+    log:
+        "{wdir}/genome/logs/{genome}.save_config.log",
+    script:
+        "../scripts/save_config.py"
 
 
 rule sample_ids:
