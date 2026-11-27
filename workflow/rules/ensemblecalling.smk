@@ -480,7 +480,7 @@ rule genotype_debreak:
 rule basic_filter:
     """
     After genotyping, apply basic filtering on the genotypes
-    Filter DEPTH (min/amx DEPTH DP and min AD)
+    Filter DEPTH (min/max DEPTH DP and min AD)
     Filter max SV size
 
     min_alt_depth is tested on the ALT read count, FMT/AD[0:1] (sample 0, AD value 1).
@@ -505,8 +505,7 @@ rule basic_filter:
         max_depth=config["max_depth"],
     shell:
         """
-        # bcftools filter -e "SVLEN > {params.max_sv_size} || FMT/AD[0:1] < {params.min_alt_depth} || MIN(DP) < {params.min_depth} || MAX(DP) > {params.max_depth}" -o {output.vcf} -O v {input.vcf}
-        bcftools filter -e "SVLEN > {params.max_sv_size} || FMT/AD[0:1] < {params.min_alt_depth} || MIN(DP) < {params.min_depth}" -o {output.vcf} -O v {input.vcf}
+        bcftools filter -e "abs(SVLEN) > {params.max_sv_size} || MAX(FMT/AD[*:1]) < {params.min_alt_depth} || MIN(FMT/DP) < {params.min_depth}" -o {output.vcf} -O v {input.vcf}
         """
 
 
