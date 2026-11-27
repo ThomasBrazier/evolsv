@@ -102,6 +102,7 @@ min_siglength: 10 # -sl MIN_SIGLENGTH, --min_siglength MIN_SIGLENGTH Minimum len
 # --poa                 POA for accurate breakpoint. wtdbg2,minimap2,ref required.
 
 # BASIC FILTERING
+basic_filter: false # true: filter each genotyped callset (rule basic_filter) on max_sv_size, min_depth and min_alt_depth before merging. false (default): the callsets are merged unfiltered
 max_sv_size: 30000000 # maximum SV length to detect (default: 30Mb)
 min_depth: 10 # Min depth of the locus (default: 10)
 max_depth: 500 # Max depth of the locus (default: 500)

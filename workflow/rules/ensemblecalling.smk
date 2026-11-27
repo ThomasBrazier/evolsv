@@ -495,6 +495,10 @@ rule basic_filter:
     It used to be MIN(AD), the minimum over the REF and ALT counts, which removed every
     homozygous-alternative call: a correct 1/1 genotype has a REF count of ~0. Found by
     the end-to-end test (.test/e2e/), where all homozygous planted SVs were lost here.
+
+    Optional, off by default (config key basic_filter). When off, the genotyped VCF is
+    copied unchanged, so the rules downstream read the same _filtered.vcf path either
+    way. A copy, not a symlink: rule jasmine rewrites these files in place.
     """
     input:
         vcf="{wdir}/{sample}/genotype/{genome}_{aligner}_{caller}_genotype.vcf",
@@ -507,13 +511,20 @@ rule basic_filter:
     benchmark:
         "{wdir}/{sample}/benchmarks/{genome}_{aligner}_{caller}.basic_filter.tsv"
     params:
+        apply=config_flag("basic_filter"),
         max_sv_size=config["max_sv_size"],
         min_alt_depth=config["min_alt_depth"],
         min_depth=config["min_depth"],
         max_depth=config["max_depth"],
     shell:
         """
-        bcftools filter -e "abs(SVLEN) > {params.max_sv_size} || MAX(FMT/AD[*:1]) < {params.min_alt_depth} || MIN(FMT/DP) < {params.min_depth}" -o {output.vcf} -O v {input.vcf}
+        if [ "{params.apply}" = "True" ]
+        then
+        bcftools filter -e "abs(SVLEN) > {params.max_sv_size} || MAX(FMT/AD[*:1]) < {params.min_alt_depth} || MIN(FMT/DP) < {params.min_depth}" -o {output.vcf} -O v {input.vcf} 2> {log}
+        else
+        echo "basic_filter is false: {input.vcf} copied unfiltered." > {log}
+        cp -f {input.vcf} {output.vcf}
+        fi
         """
 
 

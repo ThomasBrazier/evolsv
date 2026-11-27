@@ -517,6 +517,30 @@ def test_porechop_ab_initio_can_be_disabled():
     assert "must be true or false" in result.stdout + result.stderr
 
 
+def test_basic_filter_is_off_by_default_and_can_be_enabled():
+    """basic_filter: false (default) copies the genotyped VCFs; true runs bcftools filter.
+
+    The rule runs either way, so the merge reads the same _filtered.vcf paths. Both
+    spellings of the flag are checked, since `--config key=true` passes a string.
+    """
+    result = run_dryrun()
+    assert_succeeded(result)
+    assert 'if [ "False" = "True" ]' in result.stdout
+    assert 'if [ "True" = "True" ]' not in result.stdout
+
+    for value in ("true", "True"):
+        result = subprocess.run(
+            [
+                "snakemake", "-s", "workflow/Snakefile", "-n", "-p",
+                "--profile", "profiles/ci",
+                "--config", f"basic_filter={value}",
+            ],
+            cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+        )
+        assert_succeeded(result)
+        assert 'if [ "True" = "True" ]' in result.stdout, f"filter off with {value!r}"
+
+
 def test_ont_presets_reach_the_shell_commands():
     """Besides hifiadapterfilt, sequencing_technology only sets config defaults.
 
