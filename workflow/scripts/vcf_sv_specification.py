@@ -24,6 +24,14 @@ from VcfWriter import VcfWriter
 
 bcf_in = VariantFile(input)  # auto-detect input format
 bcf_in.header.info.add("OLDTYPE", ".", "String", "Type before DUP to INS")
+# Set by rule svim for DUP:TANDEM / DUP:INT; the other callers do not report a subtype.
+if "DUPSUBTYPE" not in bcf_in.header.info:
+    bcf_in.header.info.add(
+        "DUPSUBTYPE",
+        1,
+        "String",
+        "Duplication subtype reported by the caller (TANDEM or INTERSPERSED, UNKNOWN if the caller does not say)",
+    )
 
 dist_to_chromosome_end = []
 
@@ -67,6 +75,8 @@ with VcfWriter(output, bcf_in.header) as out, VcfWriter(
             # ```INFO``` field must contain ```SVTYPE=INS```
             rec.info["SVTYPE"] = "INS"
             rec.info["OLDTYPE"] = "DUP"
+            if "DUPSUBTYPE" not in rec.info:
+                rec.info["DUPSUBTYPE"] = "UNKNOWN"
             # ```ALT``` field must contain the sequence of the duplication
             # ```REF``` field must be single base at START i.e. fetch(start -1, start)
             # REF = ALT[0]

@@ -39,3 +39,4 @@
 ##FILTER=<ID=ALN_NM,Description="Length adjusted mismatch filter">
 ##FILTER=<ID=STRAND,Description="Strand support filter">
 ##FILTER=<ID=SVLEN_MIN,Description="SV length filter">
+##INFO=<ID=DUPSUBTYPE,Number=1,Type=String,Description="Duplication subtype reported by the caller (TANDEM or INTERSPERSED, UNKNOWN if the caller does not say)">

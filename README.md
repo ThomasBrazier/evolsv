@@ -393,6 +393,8 @@ Results are written to one directory per individual, `{wdir}/{sample}/`, where `
 
 The main output file is a VCF file containing the list of SVs of one individual, named `{wdir}/{sample}/{genome}_final.vcf.gz`. It is the result of merging the eigth SV catalogues generated for that individual. Additionnally, a `{wdir}/{sample}/{genome}_final.tsv` and a `{wdir}/{sample}/{genome}_final_light.vcf.gz` files are produced. They contain the same set of SV calls, but they are designed to be processed more easily than the full vcf. `{wdir}/{sample}/{genome}_final.tsv` is a data frame without sequences for an easy import in R for data analysis. `{wdir}/{sample}/{genome}_final_light.vcf.gz` is a lighter vcf without DNA sequences in REF/ALT and INFO fields (DNA sequences can be very large with structural variation).
 
+Two INFO fields give the call made by each callset, as one comma-separated value per callset in the same order as `SUPP_VEC` and the callset sample columns (8 values, or 4 with a single aligner): `TOOL_SVTYPE` (INS, DEL, DUP or INV, with duplications reported as DUP even though they are merged as INS) and `TOOL_DUPSUBTYPE` (TANDEM or INTERSPERSED for duplications, `.` for other types). `.` also means that the callset does not support the call. Only SVIM reports a duplication subtype: for duplications from the other callers `TOOL_DUPSUBTYPE` is `UNKNOWN`, which means the caller does not say, not that the duplication is neither tandem nor interspersed.
+
 
 We also produce an automatic report to assess the quality and empirical performance of the workflow for each individual. Please check `{wdir}/{sample}/{genome}_finalQC.html` for details.
 

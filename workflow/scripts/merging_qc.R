@@ -50,7 +50,7 @@ if (nrow(merged) == 0) {
   fix.merged = merged[,1:(FORMAT_COL - 1)]
   gt.merged = merged[,FORMAT_COL:ncol(merged)]
 
-  fix.merged$sv_type = as.vector(gsub("SVTYPE=", "", str_match(fix.merged$INFO, "SVTYPE=[A-Z]+")))
+  fix.merged$sv_type = as.vector(str_match(fix.merged$INFO, "(?:^|;)SVTYPE=([A-Z]+)")[, 2])
   fix.merged$sv_length = as.numeric(as.vector(gsub("SVLEN=", "", str_match(fix.merged$INFO, "SVLEN=[-]*[0-9]+"))))
 
   fix.merged$supp_vec = as.vector(gsub("SUPP_VEC=", "", str_match(fix.merged$INFO, "SUPP_VEC=[0-1]+")))
@@ -186,7 +186,7 @@ if (nrow(merged) == 0) {
   # Check if variants not merged, as for example with start = start + 1
   #--------------------------------------------------------
   svtype_func = function(x) {
-    gsub("SVTYPE=", "", strsplit(merged$INFO[x], ";")[[1]][grepl("SVTYPE=",strsplit(merged$INFO[x], ";")[[1]], perl = TRUE)], perl = TRUE)
+    gsub("SVTYPE=", "", strsplit(merged$INFO[x], ";")[[1]][grepl("^SVTYPE=",strsplit(merged$INFO[x], ";")[[1]], perl = TRUE)], perl = TRUE)
   }
 
   svtype = unlist(lapply(1:nrow(merged), svtype_func))

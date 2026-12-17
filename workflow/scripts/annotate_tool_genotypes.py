@@ -31,6 +31,22 @@ import sys
 KEYS = ("GT", "DP", "AD", "PL")
 MISSING = {"GT": "./."}
 
+# Per-callset INFO fields written on each merged call: one comma-separated value per
+# callset, in callset order. "." = the callset does not support the call (or no source
+# record was found), or, for the subtype, the call is not a duplication.
+INFO_LINES = (
+    (
+        '##INFO=<ID=TOOL_SVTYPE,Number=.,Type=String,Description="SV type (INS, DEL, '
+        "DUP, INV) called by each callset, in callset order; DUP is reported as DUP, "
+        'not as the INS it is converted to for merging">'
+    ),
+    (
+        '##INFO=<ID=TOOL_DUPSUBTYPE,Number=.,Type=String,Description="Duplication '
+        "subtype (TANDEM, INTERSPERSED, UNKNOWN if the caller does not report one) "
+        'called by each callset, in callset order">'
+    ),
+)
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -57,7 +73,7 @@ def info_value(info, key):
 
 
 def read_callset(path):
-    """Return (header FORMAT lines, {chrom: sorted [(pos, id, svtype, fields)]})."""
+    """Return (header FORMAT lines, {chrom: sorted [(pos, id, svtype, fields, info)]})."""
     formats = {}
     records = {}
     with open(path) as handle:
@@ -71,7 +87,7 @@ def read_callset(path):
                 continue
             fields = dict(zip(cols[8].split(":"), cols[9].split(":")))
             records.setdefault(cols[0], []).append(
-                (int(cols[1]), cols[2], info_value(cols[7], "SVTYPE"), fields)
+                (int(cols[1]), cols[2], info_value(cols[7], "SVTYPE"), fields, cols[7])
             )
     for chrom_records in records.values():
         chrom_records.sort(key=lambda r: r[0])
@@ -88,6 +104,18 @@ def find_match(records, chrom, pos, svtype, idlist, max_dist):
         return None
     listed = [r for r in candidates if r[1] in idlist]
     return min(listed or candidates, key=lambda r: abs(r[0] - pos))
+
+
+def tool_type(match):
+    """(TOOL_SVTYPE, TOOL_DUPSUBTYPE) values of one matched callset record.
+
+    The original type is OLDTYPE: SVTYPE is INS for a DUP, see vcf_sv_specification.py.
+    """
+    if match is None:
+        return ".", "."
+    svtype = info_value(match[4], "OLDTYPE") or info_value(match[4], "SVTYPE") or "."
+    subtype = info_value(match[4], "DUPSUBTYPE") if svtype == "DUP" else None
+    return svtype, subtype or ("UNKNOWN" if svtype == "DUP" else ".")
 
 
 def main():
@@ -110,6 +138,7 @@ def main():
     per_callset_unmatched = dict.fromkeys(names, 0)
     reused = 0
     used = set()
+    records_in = 0
 
     with open(args.merged) as merged, open(args.output, "w") as out:
         header_done = False
@@ -125,6 +154,7 @@ def main():
                 for key in KEYS:
                     if key not in existing and key in format_lines:
                         out.write(format_lines[key] + "\n")
+                out.writelines(info_line + "\n" for info_line in INFO_LINES)
                 n_samples = len(line.rstrip("\n").split("\t")) - 9
                 if n_samples != len(names):
                     sys.exit(
@@ -137,6 +167,7 @@ def main():
             if not header_done:
                 sys.exit("Merged VCF has no #CHROM header line.")
 
+            records_in += 1
             cols = line.rstrip("\n").split("\t")
             chrom, pos, info = cols[0], int(cols[1]), cols[7]
             svtype = info_value(info, "SVTYPE")
@@ -152,6 +183,8 @@ def main():
             extra = [k for k in old_keys if k not in KEYS]
             new_keys = list(KEYS) + extra
             new_samples = []
+            tool_svtypes = []
+            tool_subtypes = []
             for i, sample in enumerate(cols[9:]):
                 values = dict(zip(old_keys, sample.split(":")))
                 if supp_vec[i] == "1":
@@ -159,6 +192,7 @@ def main():
                     match = find_match(
                         callsets[i][1], chrom, pos, svtype, idlist, args.max_dist
                     )
+                    tool_type_i = tool_type(match)
                     if match is None:
                         unmatched += 1
                         per_callset_unmatched[names[i]] += 1
@@ -169,12 +203,32 @@ def main():
                         for key in KEYS:
                             if key in match[3]:
                                 values[key] = match[3][key]
+                else:
+                    tool_type_i = tool_type(None)
+                tool_svtypes.append(tool_type_i[0])
+                tool_subtypes.append(tool_type_i[1])
                 new_samples.append(
                     ":".join(values.get(k, MISSING.get(k, ".")) for k in new_keys)
                 )
-            out.write(
-                "\t".join(cols[:8] + [":".join(new_keys)] + new_samples) + "\n"
+            new_info = (
+                f"{info};TOOL_SVTYPE={','.join(tool_svtypes)}"
+                f";TOOL_DUPSUBTYPE={','.join(tool_subtypes)}"
             )
+            out.write(
+                "\t".join(
+                    cols[:7] + [new_info, ":".join(new_keys)] + new_samples
+                )
+                + "\n"
+            )
+
+    # Only header lines may be added: every call must come out exactly once.
+    with open(args.output) as written:
+        records_out = sum(1 for line in written if not line.startswith("#"))
+    if records_out != records_in:
+        sys.exit(
+            f"Input has {records_in} records but output has {records_out}: "
+            "records were lost or duplicated."
+        )
 
     fraction = unmatched / supported if supported else 0.0
     sys.stderr.write(

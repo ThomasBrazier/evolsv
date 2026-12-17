@@ -102,3 +102,41 @@ def test_supp_vec_length_must_match_callsets(tmp_path, supp_vec):
     _, result = run(tmp_path, merged, a, b)
     assert result.returncode != 0
     assert "SUPP_VEC" in result.stderr
+
+
+def info_of(out):
+    rows = [line.split("\t") for line in out.read_text().splitlines() if not line.startswith("#")]
+    return [dict(f.split("=", 1) for f in r[7].split(";") if "=" in f) for r in rows]
+
+
+def test_tool_svtype_and_dupsubtype_one_value_per_callset(tmp_path):
+    # Both callsets saw a DUP, which vcf_sv_specification.py turned into SVTYPE=INS,
+    # OLDTYPE=DUP. Only a has a subtype (SVIM-like); b is a plain-DUP caller.
+    a, b, merged = tmp_path / "a.vcf", tmp_path / "b.vcf", tmp_path / "m.vcf"
+    gt = "0/1:20:10,10:50,0,60"
+    head = "##fileformat=VCFv4.2\n" + FORMATS + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts\n"
+    a.write_text(head + f"chr1\t1000\tx.1\tN\t<INS>\t.\tPASS\tSVTYPE=INS;OLDTYPE=DUP;DUPSUBTYPE=INTERSPERSED\tGT:DP:AD:PL\t{gt}\n")
+    b.write_text(head + f"chr1\t1000\tx.1\tN\t<INS>\t.\tPASS\tSVTYPE=INS;OLDTYPE=DUP;DUPSUBTYPE=UNKNOWN\tGT:DP:AD:PL\t{gt}\n")
+    merged_vcf(merged, [(1000, "INS", "11", "x.1", ("0/1", "0/1")), (3000, "INS", "01", "x.1", ("./.", "0/1"))])
+    b.write_text(b.read_text() + f"chr1\t3000\tx.2\tN\t<INS>\t.\tPASS\tSVTYPE=INS;OLDTYPE=INS\tGT:DP:AD:PL\t{gt}\n")
+    out, result = run(tmp_path, merged, a, b)
+    assert result.returncode == 0, result.stderr
+    first, second = info_of(out)
+    assert first["TOOL_SVTYPE"] == "DUP,DUP"
+    assert first["TOOL_DUPSUBTYPE"] == "INTERSPERSED,UNKNOWN"
+    # a does not support the second call: "." for it, not a guess.
+    assert second["TOOL_SVTYPE"] == ".,INS"
+    assert second["TOOL_DUPSUBTYPE"] == ".,."
+    assert "##INFO=<ID=TOOL_SVTYPE" in out.read_text()
+
+
+def test_record_count_preserved(tmp_path):
+    a, b, merged = tmp_path / "a.vcf", tmp_path / "b.vcf", tmp_path / "m.vcf"
+    callset_vcf(a, [(1000, "DEL", "x.1", "0/1:20:10,10:50,0,60")])
+    callset_vcf(b, [])
+    merged_vcf(merged, [(1000, "DEL", "10", "x.1", ("0/1", "./.")), (9000, "DEL", "00", "", ("./.", "./."))])
+    out, result = run(tmp_path, merged, a, b)
+    assert result.returncode == 0, result.stderr
+    n_in = sum(1 for l in merged.read_text().splitlines() if not l.startswith("#"))
+    n_out = sum(1 for l in out.read_text().splitlines() if not l.startswith("#"))
+    assert n_in == n_out == 2

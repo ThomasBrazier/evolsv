@@ -48,12 +48,18 @@ rule svim:
         echo "Filter SVIM output"
         bcftools filter -e "QUAL < {params.svim_quality} || MIN(DP) < {params.svim_min_read_support}" -o {output.vcf} -O v {params.wdir}/{wildcards.sample}/calling/{params.genome}_{wildcards.aligner}_svim/variants.vcf
         
+        echo "Keep the duplication subtype in INFO/DUPSUBTYPE before it is erased below"
+        sed -i -E 's/(\\t|;)SVTYPE=DUP:TANDEM(;|\\t)/\\1DUPSUBTYPE=TANDEM;SVTYPE=DUP:TANDEM\\2/; s/(\\t|;)SVTYPE=DUP:INT(;|\\t)/\\1DUPSUBTYPE=INTERSPERSED;SVTYPE=DUP:INT\\2/' {output.vcf}
+
         echo "Correct the GT field for duplications (change DUP:INT ou DUP:TANDEM to DUP)"
         sed -i 's/DUP:INT/DUP/g' {output.vcf}
         sed -i 's/DUP:TANDEM/DUP/g' {output.vcf}
-        
+
+        echo "Declare INFO/DUPSUBTYPE in the header (vcf_renamed is reused as scratch, rewritten below)"
+        bcftools annotate --header-lines <(grep "ID=DUPSUBTYPE" workflow/header/header.txt) --output {output.vcf_renamed} {output.vcf}
+
         echo "Consistent renaming of VCF header with sample id"
-        bcftools reheader --samples {input.sampleids} --output {output.vcf_raw} {output.vcf}
+        bcftools reheader --samples {input.sampleids} --output {output.vcf_raw} {output.vcf_renamed}
         bcftools view -f PASS --output-file {output.vcf_renamed} {output.vcf_raw}
         """
 
