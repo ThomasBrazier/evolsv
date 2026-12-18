@@ -395,6 +395,8 @@ The main output file is a VCF file containing the list of SVs of one individual,
 
 Two INFO fields give the call made by each callset, as one comma-separated value per callset in the same order as `SUPP_VEC` and the callset sample columns (8 values, or 4 with a single aligner): `TOOL_SVTYPE` (INS, DEL, DUP or INV, with duplications reported as DUP even though they are merged as INS) and `TOOL_DUPSUBTYPE` (TANDEM or INTERSPERSED for duplications, `.` for other types). `.` also means that the callset does not support the call. Only SVIM reports a duplication subtype: for duplications from the other callers `TOOL_DUPSUBTYPE` is `UNKNOWN`, which means the caller does not say, not that the duplication is neither tandem nor interspersed.
 
+`TOOL_DUPSUBTYPE` and `DUPSUBTYPE` are informative only: the workflow never filters on them, and they are not meant for filtering. `DUPSUBTYPE` is copied by Jasmine from the first callset supporting the call, so it can differ from `TOOL_DUPSUBTYPE` (for example `UNKNOWN` when SVIM reported `TANDEM`) or be absent.
+
 
 We also produce an automatic report to assess the quality and empirical performance of the workflow for each individual. Please check `{wdir}/{sample}/{genome}_finalQC.html` for details.
 

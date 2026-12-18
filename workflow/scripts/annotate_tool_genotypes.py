@@ -9,9 +9,11 @@ For each merged call and each callset whose SUPP_VEC bit is 1, the call is match
 the record of that callset it was built from:
   1. candidates are the callset's records on the same CHROM, with the same SVTYPE and
      POS within --max-dist of the merged call (Jasmine's jasmine_max_dist);
-  2. among them, one whose ID is listed in the merged call's INFO/IDLIST is preferred,
-     otherwise the nearest by POS. IDs alone are not trusted: the same caller run on two
-     aligners can produce the same ID, so the position check always applies.
+  2. among them, the record with this callset's own ID is taken. INFO/IDLIST holds one
+     ID per set SUPP_VEC bit, in the same order. The IDs of the other callsets are not
+     considered: the same caller run on two aligners reuses IDs for different SVs;
+  3. if no candidate has that ID, the nearest by POS is taken, and counted in the log as
+     a position fallback.
 Jasmine does not merge two records of one callset (--allow_intrasample is off), so at
 most one record per callset is expected.
 
@@ -94,16 +96,17 @@ def read_callset(path):
     return formats, records
 
 
-def find_match(records, chrom, pos, svtype, idlist, max_dist):
+def find_match(records, chrom, pos, svtype, source_id, max_dist):
+    """Return (record or None, whether it was found by its ID)."""
     chrom_records = records.get(chrom, [])
     positions = [r[0] for r in chrom_records]
     lo = bisect.bisect_left(positions, pos - max_dist)
     hi = bisect.bisect_right(positions, pos + max_dist)
     candidates = [r for r in chrom_records[lo:hi] if r[2] == svtype]
     if not candidates:
-        return None
-    listed = [r for r in candidates if r[1] in idlist]
-    return min(listed or candidates, key=lambda r: abs(r[0] - pos))
+        return None, False
+    own = [r for r in candidates if r[1] == source_id]
+    return min(own or candidates, key=lambda r: abs(r[0] - pos)), bool(own)
 
 
 def tool_type(match):
@@ -137,6 +140,7 @@ def main():
     unmatched = 0
     per_callset_unmatched = dict.fromkeys(names, 0)
     reused = 0
+    by_position = 0
     used = set()
     records_in = 0
 
@@ -177,7 +181,14 @@ def main():
                     f"{chrom}:{pos}: SUPP_VEC={supp_vec} does not have one bit per "
                     f"callset ({len(names)})."
                 )
-            idlist = set((info_value(info, "IDLIST") or "").split(","))
+            idlist = info_value(info, "IDLIST")
+            source_ids = idlist.split(",") if idlist else []
+            if len(source_ids) != supp_vec.count("1"):
+                sys.exit(
+                    f"{chrom}:{pos}: IDLIST={idlist} does not have one ID per "
+                    f"supporting callset (SUPP_VEC={supp_vec})."
+                )
+            next_source_id = iter(source_ids)
 
             old_keys = cols[8].split(":")
             extra = [k for k in old_keys if k not in KEYS]
@@ -189,14 +200,21 @@ def main():
                 values = dict(zip(old_keys, sample.split(":")))
                 if supp_vec[i] == "1":
                     supported += 1
-                    match = find_match(
-                        callsets[i][1], chrom, pos, svtype, idlist, args.max_dist
+                    match, found_by_id = find_match(
+                        callsets[i][1],
+                        chrom,
+                        pos,
+                        svtype,
+                        next(next_source_id),
+                        args.max_dist,
                     )
                     tool_type_i = tool_type(match)
                     if match is None:
                         unmatched += 1
                         per_callset_unmatched[names[i]] += 1
                     else:
+                        if not found_by_id:
+                            by_position += 1
                         if (i, match[1], match[0]) in used:
                             reused += 1
                         used.add((i, match[1], match[0]))
@@ -233,7 +251,8 @@ def main():
     fraction = unmatched / supported if supported else 0.0
     sys.stderr.write(
         f"supporting callset/call pairs: {supported}; unmatched: {unmatched} "
-        f"({fraction:.4f}); source records matched more than once: {reused}\n"
+        f"({fraction:.4f}); matched by position, not ID: {by_position}; "
+        f"source records matched more than once: {reused}\n"
     )
     for name, count in per_callset_unmatched.items():
         sys.stderr.write(f"  unmatched {name}: {count}\n")
