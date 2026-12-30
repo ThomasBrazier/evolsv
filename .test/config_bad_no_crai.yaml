@@ -1,5 +1,5 @@
-# CI dry-run config (negative case): a readable CRAM with no CRAI beside it.
-# Expected to fail in resolve_alignment_index with "No CRAI index found".
+# CI dry-run config: a readable CRAM with no CRAI beside it.
+# Not an error: convert_cram_to_bam decodes sequentially.
 start_from_bam: true
 samples: .test/fixtures/bad/samples_no_crai.tsv
 datadir: .test/fixtures/data/

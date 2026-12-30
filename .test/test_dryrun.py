@@ -357,6 +357,29 @@ def test_bam_mode_converts_a_cram_before_staging_it():
     assert "_minimap2_from_cram.bam" in result.stdout
 
 
+def test_bam_mode_indexes_a_bam_without_bai():
+    """A BAM with no BAI is indexed into wdir, and the index is handed to stage_bam."""
+    result = run_dryrun(".test/config_bad_no_index.yaml")
+    assert_succeeded(result)
+    counts = parse_job_stats(result.stdout)
+    assert counts["index_input_bam"] == 1
+    assert "bam/index/" in result.stdout
+
+
+def test_bam_mode_cram_without_crai_needs_no_index():
+    """A CRAM is decoded sequentially: a missing CRAI is neither an error nor a job."""
+    result = run_dryrun(".test/config_bad_no_crai.yaml")
+    assert_succeeded(result)
+    counts = parse_job_stats(result.stdout)
+    assert counts["convert_cram_to_bam"] == 1
+    assert "index_input_bam" not in counts
+
+
+def test_bam_mode_with_bai_has_no_indexing():
+    """An existing BAI is used as is."""
+    assert "index_input_bam" not in parse_job_stats(run_dryrun(".test/config_bam.yaml").stdout)
+
+
 def test_bam_mode_without_cram_has_no_conversion():
     """Plain BAM input must not gain a conversion step."""
     counts = parse_job_stats(run_dryrun(".test/config_bam.yaml").stdout)
@@ -675,8 +698,6 @@ def test_rule_all_targets_are_reachable(configfile):
 NEGATIVE_CASES = [
     ("missing-bam", ".test/config_bad_missing_bam.yaml", "does not exist"),
     ("empty-bam", ".test/config_bad_empty_bam.yaml", "is empty"),
-    ("no-index", ".test/config_bad_no_index.yaml", "No BAI index found"),
-    ("no-crai", ".test/config_bad_no_crai.yaml", "No CRAI index found"),
     (
         "no-ngmlr",
         ".test/config_bad_no_ngmlr.yaml",

@@ -16,9 +16,12 @@ bam_to_fastq when it does not. Both write the same canonical path, so their `sam
 wildcard domains are made disjoint (see fastq_individuals and bam_fastq_individuals in
 rules/common.smk).
 
+A BAM declared without a BAI is indexed by rule index_input_bam, into {wdir}.
+
 A bam_<aligner> column may also point at a CRAM. Rule convert_cram_to_bam then decodes
 it against the workflow reference into an intermediate BAM, and rule stage_bam stages
-that BAM like any other (see input_crams in rules/common.smk).
+that BAM like any other (see input_crams in rules/common.smk). No CRAI is needed:
+decoding reads the file sequentially.
 
 Alignment-level QC (rules/mapping_qc.smk, rules/mappability.smk) runs as usual.
 """
@@ -44,7 +47,6 @@ if input_crams:
         """
         input:
             cram=lambda wildcards: input_crams[(wildcards.sample, wildcards.aligner)],
-            crai=lambda wildcards: input_crais[(wildcards.sample, wildcards.aligner)],
             fasta="{wdir}/genome/{genome}.fna",
             # Declared so that samtools reads the existing index rather than writing
             # its own next to the shared FASTA.
@@ -72,6 +74,33 @@ if input_crams:
             --reference {input.fasta} -o {output.bam} {input.cram} 2> {log}
 
             samtools index {output.bam} 2>> {log}
+            """
+
+
+if input_unindexed:
+
+    rule index_input_bam:
+        """
+        Index a user-supplied BAM that comes without a BAI.
+
+        The index is written under {wdir}, never next to the input, which may be on a
+        read-only or shared file system. rule stage_bam then validates and links it.
+        samtools fails on a BAM that is not coordinate-sorted: sort it first.
+        """
+        input:
+            bam=lambda wildcards: input_bams[(wildcards.sample, wildcards.aligner)],
+        output:
+            bai="{wdir}/{sample}/bam/index/{genome}_{aligner}_input.bam.bai",
+        conda:
+            # samtools.yaml pins samtools<1.10, which predates `samtools index -@`.
+            "../envs/samtools_fastq.yaml"
+        log:
+            "{wdir}/{sample}/logs/{genome}_{aligner}_index_input_bam.log",
+        benchmark:
+            "{wdir}/{sample}/benchmarks/{genome}_{aligner}.index_input_bam.tsv"
+        shell:
+            """
+            samtools index -b -@ {resources.cpus_per_task} {input.bam} {output.bai} 2> {log}
             """
 
 
@@ -110,7 +139,7 @@ rule stage_bam:
         mkdir --parents {params.wdir}/{wildcards.sample}/bam
 
         python workflow/scripts/check_bam_reference.py \
-        --bam {input.bam} --fai {input.fai} \
+        --bam {input.bam} --bai {input.bai} --fai {input.fai} \
         --sample-id {wildcards.sample} --aligner {wildcards.aligner} \
         --reads-source {params.reads_source} \
         --reads-aligner {params.reads_aligner} \

@@ -185,25 +185,18 @@ def is_cram(path):
     return Path(path).suffix.lower() == ".cram"
 
 
-def resolve_alignment_index(path):
-    """Locate the index of a user-supplied alignment file, as a function of its type.
+def find_bam_index(path):
+    """Locate the BAI of a user-supplied BAM, or return None when there is none.
 
-    A BAM needs a BAI and a CRAM needs a CRAI (a CSI index is not accepted for a BAM).
-    samtools writes the index either as <file>.bai / <file>.crai or, with
-    `samtools index -o`, as <file without extension>.bai / .crai. Both layouts are
-    accepted here.
+    samtools writes the index either as <file>.bai or, with `samtools index -o`, as
+    <file without extension>.bai. Both layouts are accepted (a CSI index is not). A BAM
+    without a BAI is indexed by rule index_input_bam. A CRAM needs no index: rule
+    convert_cram_to_bam decodes it sequentially.
     """
-    kind = "crai" if is_cram(path) else "bai"
-    candidates = [f"{path}.{kind}", str(Path(path).with_suffix(f".{kind}"))]
-    for candidate in candidates:
+    for candidate in (f"{path}.bai", str(Path(path).with_suffix(".bai"))):
         if Path(candidate).is_file():
             return candidate
-    raise WorkflowError(
-        "No {} index found for '{}'. Looked for {}. "
-        "Index the file with `samtools index` before running in start_from_bam mode.".format(
-            kind.upper(), path, " and ".join("'{}'".format(c) for c in candidates)
-        )
-    )
+    return None
 
 
 if bam_mode:
@@ -217,7 +210,8 @@ if bam_mode:
     # convert_cram_to_bam, and input_bams/input_bais point at that rule's output
     # instead, so rule stage_bam validates the converted BAM like any other.
     input_crams = {}
-    input_crais = {}
+    # BAMs declared without a BAI: rule index_input_bam indexes them into wdir.
+    input_unindexed = []
     for individual in individuals:
         rows = rows_of(individual)
         for aligner in aligners:
@@ -234,18 +228,21 @@ if bam_mode:
                 f"bam_{aligner} file for individual '{individual}'",
             )
             if is_cram(bam):
-                # The CRAI is required (a missing one fails at parse time); the BAI of the
-                # converted BAM is built by rule convert_cram_to_bam.
+                # The CRAI is not used; the BAI of the converted BAM is built by rule
+                # convert_cram_to_bam.
                 converted = (
                     f"{wdir}/{individual}/bam/cram/{genome}_{aligner}_from_cram.bam"
                 )
                 input_crams[(individual, aligner)] = bam
-                input_crais[(individual, aligner)] = resolve_alignment_index(bam)
                 input_bams[(individual, aligner)] = converted
                 input_bais[(individual, aligner)] = f"{converted}.bai"
             else:
                 input_bams[(individual, aligner)] = bam
-                input_bais[(individual, aligner)] = resolve_alignment_index(bam)
+                bai = find_bam_index(bam)
+                if bai is None:
+                    bai = f"{wdir}/{individual}/bam/index/{genome}_{aligner}_input.bam.bai"
+                    input_unindexed.append((individual, aligner))
+                input_bais[(individual, aligner)] = bai
 
         # Reads are still needed: SVJedi-graph genotypes by mapping reads onto a
         # variation graph, which a linear BAM cannot substitute for. The column is
@@ -277,6 +274,14 @@ if bam_mode:
             "start_from_bam: no 'fastq' declared in {} for {}. Their reads will be "
             "extracted from the {} BAM (rule bam_to_fastq).".format(
                 config["samples"], ", ".join(bam_fastq_individuals), reads_aligner
+            )
+        )
+
+    if input_unindexed:
+        logger.info(
+            "start_from_bam: no BAI found for {}. They will be indexed into {} "
+            "(rule index_input_bam).".format(
+                ", ".join(f"{i} ({a})" for i, a in sorted(input_unindexed)), wdir
             )
         )
 

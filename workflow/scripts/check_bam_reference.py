@@ -46,13 +46,13 @@ READS_CAVEATS = {
 }
 
 
-def read_header(bam_path):
+def read_header(bam_path, bai_path=None):
     """Return the BAM header as a plain dict, and whether a BAI index is present.
 
     pysam exposes the header as a dict in old versions and as an AlignmentHeader
     object from 0.14 onwards; both are handled here.
     """
-    with pysam.AlignmentFile(bam_path, "rb") as bam:
+    with pysam.AlignmentFile(bam_path, "rb", index_filename=bai_path) as bam:
         header = bam.header
         header = header.to_dict() if hasattr(header, "to_dict") else dict(header)
         has_index = bam.has_index()
@@ -156,6 +156,11 @@ def check_read_group(header, sample_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bam", required=True, help="user-supplied pre-aligned BAM")
+    parser.add_argument(
+        "--bai",
+        default=None,
+        help="BAI index of the BAM, when it is not next to the BAM (generated index)",
+    )
     parser.add_argument("--fai", required=True, help="samtools faidx index of the reference")
     parser.add_argument("--sample-id", required=True, help="sample_name from the sample sheet")
     parser.add_argument("--aligner", required=True, help="aligner the BAM was produced with")
@@ -175,7 +180,7 @@ def main():
     parser.add_argument("--report", required=True, help="path of the provenance report to write")
     args = parser.parse_args()
 
-    header, has_index = read_header(args.bam)
+    header, has_index = read_header(args.bam, args.bai)
     reference_lengths = read_fai(args.fai)
 
     problems = (
