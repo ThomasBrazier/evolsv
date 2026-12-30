@@ -190,8 +190,8 @@ def find_bam_index(path):
 
     samtools writes the index either as <file>.bai or, with `samtools index -o`, as
     <file without extension>.bai. Both layouts are accepted (a CSI index is not). A BAM
-    without a BAI is indexed by rule index_input_bam. A CRAM needs no index: rule
-    convert_cram_to_bam decodes it sequentially.
+    without a BAI is indexed by rule index_input_bam. A CRAM needs no index, because
+    rule convert_cram_to_bam decodes it sequentially.
     """
     for candidate in (f"{path}.bai", str(Path(path).with_suffix(".bai"))):
         if Path(candidate).is_file():
