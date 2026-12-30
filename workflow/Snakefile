@@ -93,10 +93,6 @@ aligners = [a for a in ALIGNERS if a in requested_aligners]
 # Every aligner + caller pair whose callset enters rule jasmine, aligner-major.
 callsets = [(aligner, caller) for aligner in aligners for caller in CALLERS]
 
-# Input mode. When True, the SRA download, read QC and alignment stages are replaced
-# by staging user-supplied, pre-aligned BAM files (one per aligner) and their reads.
-bam_mode = bool(config.get("start_from_bam", False))
-
 
 wildcard_constraints:
     wdir=wdir,

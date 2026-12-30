@@ -117,6 +117,12 @@ def config_flag(key):
     )
 
 
+# Input mode. When True, the SRA download, read QC and alignment stages are replaced
+# by staging user-supplied, pre-aligned BAM files (one per aligner) and their reads.
+config.setdefault("start_from_bam", False)
+bam_mode = config_flag("start_from_bam")
+
+
 def check_readable_file(path, description, declared_in=None):
     """Fail at DAG construction time rather than deep into an expensive run.
 

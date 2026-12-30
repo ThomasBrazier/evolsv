@@ -768,3 +768,41 @@ def test_bad_input_is_rejected(name, configfile, message):
     assert message in combined, (
         f"expected {message!r} in the failure output for '{name}', got:\n{combined}"
     )
+
+
+def run_dryrun_with_config(*pairs, configfile=None):
+    """Dry run with `--config key=value` overrides, as typed on the command line."""
+    command = [
+        "snakemake", "-s", "workflow/Snakefile", "-n", "-p",
+        "--profile", "profiles/ci",
+    ]
+    if configfile is not None:
+        command += ["--configfile", configfile]
+    command += ["--config", *pairs]
+    return subprocess.run(
+        command, cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+
+
+@pytest.mark.parametrize("value", ["false", "False", '"false"'])
+def test_start_from_bam_false_on_the_command_line_keeps_bam_mode_off(value):
+    """`--config start_from_bam=false` arrives as the string "false", which is truthy."""
+    result = run_dryrun_with_config(f"start_from_bam={value}")
+    assert_succeeded(result)
+    counts = parse_job_stats(result.stdout)
+    assert "download_sra" in counts
+    assert "stage_bam" not in counts
+
+
+def test_start_from_bam_true_on_the_command_line_turns_bam_mode_on():
+    result = run_dryrun_with_config(
+        "start_from_bam=true", configfile=".test/config_bam.yaml"
+    )
+    assert_succeeded(result)
+    assert parse_job_stats(result.stdout)["stage_bam"] == 2
+
+
+def test_start_from_bam_rejects_a_value_that_is_not_a_boolean():
+    result = run_dryrun_with_config("start_from_bam=maybe")
+    assert result.returncode != 0
+    assert "must be true or false" in result.stdout + result.stderr
