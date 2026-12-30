@@ -21,13 +21,21 @@ from VcfWriter import VcfWriter
 
 bcf_in = VariantFile(input)  # auto-detect input format
 
+# A symbolic <DEL> no longer says where the deletion ends, so it needs INFO/END
+if "END" not in bcf_in.header.info:
+    bcf_in.header.info.add("END", 1, "Integer", "End position of the variant")
+
 # Iterate over the VCF to add symbolic type to REF/ALT field
 with VcfWriter(output, bcf_in.header) as out:
     for rec in bcf_in.fetch():
         if "INS" in rec.info["OLDTYPE"]:
             rec.alleles = (rec.alleles[0], "<INS>")
         if "DEL" in rec.info["OLDTYPE"]:
-            rec.alleles = ("<DEL>", rec.alleles[1])
+            # REF is the deleted sequence: keep only its first base, the anchor.
+            # END is set through rec.stop, which pysam derives from REF until then.
+            stop = rec.stop
+            rec.alleles = (rec.ref[0], "<DEL>")
+            rec.stop = stop
         if "DUP" in rec.info["OLDTYPE"]:
             rec.alleles = (rec.alleles[0], "<DUP>")
         if "INV" in rec.info["OLDTYPE"]:
