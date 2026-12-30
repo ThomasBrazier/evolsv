@@ -9,7 +9,10 @@ dependencies:
   # pandas is listed explicitly because workflow/Snakefile imports it to read the
   # sample sheet at parse time. pytest and pyyaml drive .test/ (both arrive as
   # snakemake transitive deps, but the test suite imports them directly).
+  # pysam is what workflow/scripts/check_bam_reference.py imports; without it
+  # .test/test_check_bam_reference.py is skipped.
   - snakemake=8.29.3
   - pandas
   - pytest
   - pyyaml
+  - pysam

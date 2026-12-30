@@ -1,4 +1,4 @@
-"""Validate a user-supplied, pre-aligned BAM before it enters the workflow.
+"""Validate a user-supplied, pre-aligned BAM and stage it for the workflow.
 
 Used by rule stage_bam (start_from_bam mode). The checks below all guard against
 failures that would otherwise surface much later, and far less legibly:
@@ -11,11 +11,17 @@ failures that would otherwise surface much later, and far less legibly:
 * an @RG SM tag that differs from sample_name makes samplot emit empty plots,
   because rule samplot_plot passes `--sample_ids {sample_id}`.
 
+An accepted BAM is symlinked to --output-bam. The exception is a BAM whose header has no
+@RG line at all: a copy carrying a read group named after the sample is written there
+instead, and indexed. The input is never modified. An @RG line naming another sample is
+rejected, not relabelled, because it may mean the wrong file was declared.
+
 Every problem found is reported, not just the first, so that a mis-specified BAM
 can be fixed in one pass.
 """
 
 import argparse
+import os
 import sys
 
 import pysam
@@ -129,16 +135,13 @@ def check_contigs(header, reference_lengths):
 
 
 def check_read_group(header, sample_id):
-    """All @RG SM tags must match the sample_name given in the sample sheet."""
+    """Any @RG SM tag must match the sample_name given in the sample sheet.
+
+    A header without any @RG line passes: stage() adds one.
+    """
     read_groups = header.get("RG", [])
     if not read_groups:
-        return [
-            (
-                "BAM header declares no @RG line, so no sample name is attached to the "
-                "reads. Add one with "
-                f"`samtools addreplacerg -r 'ID:{sample_id}' -r 'SM:{sample_id}'`."
-            )
-        ]
+        return []
 
     wrong = sorted({rg.get("SM", "<absent>") for rg in read_groups} - {sample_id})
     if wrong:
@@ -151,6 +154,40 @@ def check_read_group(header, sample_id):
             )
         ]
     return []
+
+
+def stage(bam, bai, output_bam, output_bai, sample_id, add_read_group, threads=1):
+    """Expose an accepted BAM and its index at the canonical paths.
+
+    Without add_read_group both are symlinked. With it, a tagged copy is written and
+    indexed: every read gets RG:Z:<sample_id>, replacing any tag that no @RG line
+    declared.
+    """
+    # A previous run may have left a link to the user's file: never write through it.
+    for path in (output_bam, output_bai):
+        if os.path.lexists(path):
+            os.remove(path)
+
+    if not add_read_group:
+        os.symlink(os.path.realpath(bam), output_bam)
+        os.symlink(os.path.realpath(bai), output_bai)
+        return
+
+    # Written under a temporary name, so an interrupted job leaves no truncated BAM.
+    tmp_bam = f"{output_bam}.tmp"
+    pysam.addreplacerg(
+        "-m", "overwrite_all",
+        "-r", f"ID:{sample_id}",
+        "-r", f"SM:{sample_id}",
+        "-O", "BAM",
+        "-@", str(threads - 1),
+        "-o", tmp_bam,
+        bam,
+        catch_stdout=False,
+    )  # fmt: skip
+    os.replace(tmp_bam, output_bam)
+    # The input index does not apply: the rewritten file has different offsets.
+    pysam.index("-b", "-@", str(threads - 1), output_bam, output_bai, catch_stdout=False)
 
 
 def main():
@@ -178,6 +215,9 @@ def main():
         "extracted from",
     )
     parser.add_argument("--report", required=True, help="path of the provenance report to write")
+    parser.add_argument("--output-bam", required=True, help="canonical path of the staged BAM")
+    parser.add_argument("--output-bai", required=True, help="canonical path of its index")
+    parser.add_argument("--threads", type=int, default=1, help="threads to rewrite the BAM")
     args = parser.parse_args()
 
     header, has_index = read_header(args.bam, args.bai)
@@ -198,6 +238,22 @@ def main():
             sys.stderr.write(f"  * {problem}\n\n")
         sys.exit(1)
 
+    add_read_group = not header.get("RG")
+    if add_read_group:
+        sys.stderr.write(
+            f"No @RG line in '{args.bam}': writing a copy tagged SM:{args.sample_id} "
+            f"to '{args.output_bam}'.\n"
+        )
+    stage(
+        args.bam,
+        args.bai,
+        args.output_bam,
+        args.output_bai,
+        args.sample_id,
+        add_read_group,
+        args.threads,
+    )
+
     bam_contigs = header.get("SQ", [])
     # Contigs present in the reference but not in the BAM are legitimate (the BAM may
     # have been aligned against a subset), but worth recording.
@@ -210,6 +266,13 @@ def main():
         report.write(f"source BAM:       {args.bam}\n")
         report.write(f"reference index:  {args.fai}\n")
         report.write(f"sample id:        {args.sample_id}\n")
+        report.write(
+            "read group:       {}\n".format(
+                "added by the pipeline (the input header had no @RG line)"
+                if add_read_group
+                else "taken from the input"
+            )
+        )
         report.write(
             f"reads:            {READS_SOURCES[args.reads_source].format(aligner=args.reads_aligner)}\n"
         )

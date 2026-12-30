@@ -293,7 +293,7 @@ Left blank, the column makes rule `bam_to_fastq` recover the reads from that ind
 Requirements on the BAM files, all checked before the run proceeds (see `workflow/scripts/check_bam_reference.py`, which writes a report to `{wdir}/{sample}/bam/{genome}_{aligner}_bam_check.txt`):
 
 * coordinate-sorted. A `.bai` index next to the BAM (`<file>.bai` or `<file without extension>.bai`) is used if present; otherwise rule `index_input_bam` builds one under `{wdir}/{sample}/bam/index/`, never next to your file (a `.csi` index is ignored, not used);
-* an `@RG` line whose `SM` tag equals `sample_name` in the sample sheet, because Samplot selects reads by sample id;
+* any `@RG` line must have an `SM` tag equal to `sample_name` in the sample sheet, because Samplot selects reads by sample id. A BAM or CRAM with **no** `@RG` line is accepted: the pipeline writes a tagged copy (`ID` and `SM` set to `sample_name`) and leaves your file untouched;
 * contig names *and* lengths matching the reference. This is the check most likely to fire: the pipeline downloads the GenBank assembly from NCBI, so a BAM aligned against a RefSeq or UCSC copy of the same assembly will be rejected. Point `reference_fasta` at the exact FASTA you aligned to. The assembly metadata is then still downloaded from NCBI, unless you also give it locally (see [Local reference genome and metadata](#local-reference-genome-and-metadata)).
 
 Caveats to be aware of when interpreting the results:
@@ -304,7 +304,7 @@ Caveats to be aware of when interpreting the results:
 * **All the BAM files of one individual are assumed to come from the same read set.** This is not enforced: minimap2 (run with `--sam-hit-only`) and ngmlr legitimately retain different numbers of records, so comparing read counts would raise false alarms. Aligning two different read sets would bias the relative performance scores of the tools.
 * **Changing `aligners` between runs on the same `datadir`** re-triggers `jasmine` and everything downstream of it, because its input list changed. The dropped aligner's own per-aligner files are left on disk, unused; delete them if the disk matters, but nothing reads them.
 
-The BAM files are symlinked, not copied, so no extra storage is used.
+The BAM files are symlinked, not copied, so no extra storage is used. A file without an `@RG` line is the exception: its tagged copy takes about as much space as the BAM itself.
 
 
 ### Local reference genome and metadata

@@ -109,7 +109,9 @@ rule stage_bam:
     Validate a user-supplied pre-aligned BAM and expose it at the canonical path.
 
     The BAM is symlinked rather than copied: these files routinely reach tens of GB
-    and a copy would double the storage cost of the run for no benefit.
+    and a copy would double the storage cost of the run. The one exception is a BAM with
+    no @RG line (which includes one decoded from such a CRAM): a copy carrying a read
+    group for this sample is written instead, the input being left untouched.
     Validation runs first, so a rejected BAM never leaves a canonical path behind.
     """
     input:
@@ -128,6 +130,8 @@ rule stage_bam:
             "sample-sheet" if input_fastqs[wildcards.sample] else "bam-derived"
         ),
         reads_aligner=reads_aligner,
+    # Only used when the BAM has to be rewritten to add a read group.
+    threads: 4
     conda:
         "../envs/bamcheck.yaml"
     log:
@@ -143,10 +147,9 @@ rule stage_bam:
         --sample-id {wildcards.sample} --aligner {wildcards.aligner} \
         --reads-source {params.reads_source} \
         --reads-aligner {params.reads_aligner} \
-        --report {output.report} 2> {log}
-
-        ln -sf $(realpath {input.bam}) {output.bam}
-        ln -sf $(realpath {input.bai}) {output.bai}
+        --report {output.report} \
+        --output-bam {output.bam} --output-bai {output.bai} \
+        --threads {threads} 2> {log}
         """
 
 
