@@ -13,6 +13,7 @@ data-lewontin/
 debug/
 results/
 .claude/
+.devcontainer/
 
 config/config_download_fastq.yaml
 config/config_lewontin.yaml
