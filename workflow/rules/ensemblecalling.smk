@@ -46,7 +46,7 @@ rule svim:
 
         # SVIM does not filter SV itself and outputs all variants
         echo "Filter SVIM output"
-        bcftools filter -e "QUAL < {params.svim_quality} || MIN(DP) < {params.svim_min_read_support}" -o {output.vcf} -O v {params.wdir}/{wildcards.sample}/calling/{params.genome}_{wildcards.aligner}_svim/variants.vcf
+        bcftools filter -e "QUAL < {params.svim_quality} || INFO/SUPPORT < {params.svim_min_read_support}" -o {output.vcf} -O v {params.wdir}/{wildcards.sample}/calling/{params.genome}_{wildcards.aligner}_svim/variants.vcf
         
         echo "Keep the duplication subtype in INFO/DUPSUBTYPE before it is erased below"
         sed -i -E 's/(\\t|;)SVTYPE=DUP:TANDEM(;|\\t)/\\1DUPSUBTYPE=TANDEM;SVTYPE=DUP:TANDEM\\2/; s/(\\t|;)SVTYPE=DUP:INT(;|\\t)/\\1DUPSUBTYPE=INTERSPERSED;SVTYPE=DUP:INT\\2/' {output.vcf}
@@ -526,7 +526,7 @@ rule basic_filter:
         """
         if [ "{params.apply}" = "True" ]
         then
-        bcftools filter -e "abs(SVLEN) > {params.max_sv_size} || MAX(FMT/AD[*:1]) < {params.min_alt_depth} || MIN(FMT/DP) < {params.min_depth}" -o {output.vcf} -O v {input.vcf} 2> {log}
+        bcftools filter -e "abs(SVLEN) > {params.max_sv_size} || MAX(FMT/AD[*:1]) < {params.min_alt_depth} || MIN(FMT/DP) < {params.min_depth} || MAX(FMT/DP) > {params.max_depth}" -o {output.vcf} -O v {input.vcf} 2> {log}
         else
         echo "basic_filter is false: {input.vcf} copied unfiltered." > {log}
         cp -f {input.vcf} {output.vcf}

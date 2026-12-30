@@ -228,7 +228,7 @@ The final VCF produced contains one sample per aligner + SV caller pair, plus on
 Below are presented the callsets for the different tools (aligner  + SV caller) before the merging with Jasmine. Hence some calls may not be represented in the final sample (lost during merging).
 
 
-The callset of each individual tool has been filtered and genotyped with SVjedi-graph, yielding a Phred-scale log likelihood and a consistent quality score. During filtering, SV were filtered by maximum SV length (default = 30Mb), minimum allele depth (default = 5), min depth of the variant (default = 10) and max depth of the variant (default = 500), and max phred-scale likelihood PL (default = 60).
+The callset of each individual tool has been filtered and genotyped with SVjedi-graph, yielding a Phred-scale log likelihood and a consistent quality score. Filtering of these callsets is optional and off by default. Only when the run was configured with `basic_filter: true` were calls removed for exceeding the maximum SV length (`max_sv_size`), having too few reads supporting the alternative allele (`min_alt_depth`), or having a number of informative reads at the variant below `min_depth` or above `max_depth`. The values used by the run are recorded in `genome/`r genome`_config.yaml`.
 
 
 

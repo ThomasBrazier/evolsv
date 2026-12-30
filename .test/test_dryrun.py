@@ -550,6 +550,7 @@ def test_basic_filter_is_off_by_default_and_can_be_enabled():
     assert_succeeded(result)
     assert 'if [ "False" = "True" ]' in result.stdout
     assert 'if [ "True" = "True" ]' not in result.stdout
+    assert "MAX(FMT/DP) > 500" in result.stdout
 
     for value in ("true", "True"):
         result = subprocess.run(
@@ -661,6 +662,14 @@ def test_reads_are_never_merged_across_individuals():
     )
     assert first in merges, f"first individual's merge_fastq command not found in:\n{merges}"
     assert second in merges, f"second individual's merge_fastq command not found in:\n{merges}"
+
+
+def test_svim_read_support_filter_uses_supporting_reads():
+    """SVIM's FORMAT/DP is total read depth; supporting reads are in INFO/SUPPORT."""
+    result = run_dryrun()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "INFO/SUPPORT < " in result.stdout
+    assert "MIN(DP)" not in result.stdout
 
 
 def test_each_individual_gets_its_own_read_group_and_final_vcf():
