@@ -133,6 +133,12 @@ def test_final_vcf_is_not_empty(final_calls):
     assert final_calls, "the final VCF has no records"
 
 
+def test_truvari_grm_is_not_empty(final_calls):
+    """An empty file is what rule truvari_grm writes when it finds no SV."""
+    grm = wdir() / "annotate_grm" / f"{GENOME}_grm.jl"
+    assert final_calls and grm.stat().st_size > 0, f"{grm} is empty despite SV calls"
+
+
 def test_final_vcf_keeps_only_the_autosomes(final_calls):
     """X goes to the sex-chromosome VCF and MT is in scaffolds_to_exclude: both carry
     planted SVs, and none of them may reach the final VCF."""

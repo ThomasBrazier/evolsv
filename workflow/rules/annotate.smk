@@ -23,6 +23,27 @@ rule bwa_index:
         """
 
 
+rule tabix_final_vcf:
+    """
+    Tabix index of the final VCF. Kept out of rule truvari_grm so that the latter needs
+    nothing but Truvari from its container.
+    """
+    input:
+        vcf="{wdir}/{sample}/{genome}_final.vcf.gz",
+    output:
+        tbi="{wdir}/{sample}/{genome}_final.vcf.gz.tbi",
+    conda:
+        "../envs/truvari.yaml"
+    log:
+        "{wdir}/{sample}/logs/tabix_final_vcf/{genome}.txt",
+    benchmark:
+        "{wdir}/{sample}/benchmarks/{genome}.tabix_final_vcf.tsv"
+    shell:
+        """
+        tabix {input.vcf} 2> {log}
+        """
+
+
 rule truvari_grm:
     """
     truvari anno grm
@@ -33,15 +54,17 @@ rule truvari_grm:
     """
     input:
         vcf="{wdir}/{sample}/{genome}_final.vcf.gz",
+        tbi="{wdir}/{sample}/{genome}_final.vcf.gz.tbi",
         fasta="{wdir}/genome/{genome}.fna",
         bwa_index=multiext(
             "{wdir}/genome/{genome}.fna", ".amb", ".ann", ".bwt", ".pac", ".sa"
         ),
     output:
         grm_pandas="{wdir}/{sample}/annotate_grm/{genome}_grm.jl",
-        tabix="{wdir}/{sample}/{genome}_final.vcf.gz.tbi",
-    conda:
-        "../envs/truvari.yaml"
+    # Needs `--use-singularity`. `truvari anno grm` is not in recent Truvari releases,
+    # so this does not come from envs/truvari.yaml.
+    container:
+        "docker://tombrazier/truvari"
     params:
         wdir=wdir,
         genome=genome,
@@ -53,14 +76,17 @@ rule truvari_grm:
         "{wdir}/{sample}/benchmarks/{genome}.truvari_grm.tsv"
     shell:
         """
-        tabix {input.vcf} 2> {log}
-                if [[ $(cat {input.vcf} | grep -v '#' | wc -l) -eq 0 ]]; then
-            echo "No SV found."
+        # The VCF is gzipped. A plain assignment, so that a read failure stops the job
+        # instead of counting as zero calls.
+        nsv=$(gzip -cd {input.vcf} 2> {log} | {{ grep -vc '^#' || [ $? -eq 1 ]; }})
+
+        if [[ $nsv -eq 0 ]]; then
+            echo "No SV found." >> {log}
             touch {output.grm_pandas}
         else
-        singularity exec workflow/containers/truvari.sif truvari anno grm \
-        -i {input.vcf} -r {input.fasta} -o {output.grm_pandas} \
-        -k {params.kmersize} -m {params.min_sv_size} -t {resources.cpus_per_task} 2>> {log}
+            truvari anno grm \
+            -i {input.vcf} -r {input.fasta} -o {output.grm_pandas} \
+            -k {params.kmersize} -m {params.min_sv_size} -t {resources.cpus_per_task} 2>> {log}
         fi
         """
 

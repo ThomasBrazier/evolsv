@@ -4,7 +4,8 @@
 #
 # Used both to check a local install and by the EndToEnd job in .github/workflows/ci.yml.
 # Uses the same snakemake env as a real run (workflow/envs/snakemake.yaml), and needs a
-# `conda` binary on PATH for --use-conda (any conda or Miniforge install provides one):
+# `conda` binary on PATH for --use-conda (any conda or Miniforge install provides one).
+# Rule truvari_grm also needs Singularity or Apptainer, and access to Docker Hub.
 #     conda env create -f workflow/envs/snakemake.yaml
 #     conda activate snakemake
 #     bash .test/e2e/run_e2e.sh
@@ -48,10 +49,11 @@ done
 # workflow/scripts/..., so snakemake must run from the repo root.
 cd "$(dirname "$0")/../.."
 
-for tool in snakemake conda pytest; do
+for tool in snakemake conda pytest singularity; do
     if ! command -v "$tool" > /dev/null; then
         echo "$tool not found on PATH. Activate the env from workflow/envs/snakemake.yaml" >&2
-        echo "(snakemake, pytest); conda comes with any conda or Miniforge install." >&2
+        echo "(snakemake, pytest); conda comes with any conda or Miniforge install, and" >&2
+        echo "singularity with Apptainer or SingularityCE." >&2
         exit 1
     fi
 done
@@ -84,7 +86,7 @@ fi
 echo "=== 2/3 Running the workflow on the simulated dataset"
 start=$(date +%s)
 # --keep-going: one run reports every failing rule, not just the first one.
-snakemake "${args[@]}" --cores "$cores" --keep-going --show-failed-logs --printshellcmds
+snakemake "${args[@]}" --use-singularity --cores "$cores" --keep-going --show-failed-logs --printshellcmds
 echo "Workflow finished in $(($(date +%s) - start)) s"
 
 echo "=== 3/3 Checking the outputs against the truth set"

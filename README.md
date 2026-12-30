@@ -36,9 +36,11 @@ conda env create -f workflow/envs/snakemake.yaml
 conda activate snakemake
 ```
 
+[Singularity](https://docs.sylabs.io/) or [Apptainer](https://apptainer.org/) is also required: the Truvari annotation (rule `truvari_grm`) runs in the `docker://tombrazier/truvari` container, which Snakemake pulls on the first run. The scheduler profiles enable it; without a profile, add `--use-singularity`. If `datadir` or `reference_fasta` lies outside the directories the container mounts by default, add `--singularity-args "--bind /path"`.
+
 ### Testing your installation
 
-The repository ships a small simulated dataset (`.test/e2e/dataset/`, about 3 MB). An end-to-end test installs every conda environment of the workflow, runs the whole pipeline on that dataset and checks the results against the SVs planted in it. It needs no network access beyond the conda channels, no SRA download and no NCBI download. CI runs the same script on every push and pull request (the `EndToEnd` job in `.github/workflows/ci.yml`).
+The repository ships a small simulated dataset (`.test/e2e/dataset/`, about 3 MB). An end-to-end test installs every conda environment of the workflow, runs the whole pipeline on that dataset and checks the results against the SVs planted in it. It needs Singularity or Apptainer, and network access to the conda channels and Docker Hub only: no SRA download and no NCBI download. CI runs the same script on every push and pull request (the `EndToEnd` job in `.github/workflows/ci.yml`).
 
 1. Activate the `snakemake` environment, the same one used to run the pipeline (see above; it also provides `pytest`).
 

@@ -19,6 +19,7 @@
 # os.path.expandvars() at parse time, on the submitting host.
 executor: cluster-generic
 use-conda: True
+use-singularity: True # rule truvari_grm runs in a container
 jobs: 25 # Have up to N jobs submitted at any given time
 latency-wait: 100 # Wait N seconds for output files due to latency
 retries: 6 # Retry jobs N times.
@@ -143,6 +144,7 @@ set-threads:
   mappability_bed: 1
   add_mappability: 1
   bwa_index: 1
+  tabix_final_vcf: 1
   truvari_grm: 8
 
 # Control other resources used by each rule. Rules absent from this block take the
@@ -228,6 +230,8 @@ set-resources:
     mem_mb: attempt * 20000
     sge_queue: "'bigmem.q'"
   autosomes_sexchromosomes:
+    mem_mb: attempt * 2000
+  tabix_final_vcf:
     mem_mb: attempt * 2000
   truvari_grm:
     mem_mb: attempt * 20000

@@ -218,6 +218,9 @@ jobs:
           docker-images: true
           swap-storage: false
 
+      # Rule truvari_grm runs in a container.
+      - uses: eWaterCycle/setup-apptainer@v2
+
       # The same snakemake env a user runs the pipeline from (README, "Installing the
       # pipeline"), so the test checks the install path users actually follow.
       # Miniforge rather than micromamba: snakemake --use-conda shells out to `conda`
