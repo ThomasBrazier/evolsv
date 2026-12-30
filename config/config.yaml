@@ -78,7 +78,7 @@ segment_overlap_tolerance: 5 # Maximum tolerated overlap between adjacent alignm
 minimum_depth: 10 # minimum_depth MINIMUM_DEPTH Minimum total read depth for genotyping (default: 4). Variants covered by a total number of reads lower than this value are not assigned a genotype (./. in the output VCF file).
 # POST-PROCESSING FILTERING
 svim_quality: 10 # Minimum SV quality score in SVIM for filtering out the callset
-svim_min_read_support: 10 # Minimum read support of 10 (similar to Sniffles) or 2 (sensitive filtering)
+svim_min_read_support: 2 # Minimum read support of 10 (similar to Sniffles) or 2 (sensitive filtering)
 
 # CuteSV specific
 # The four clustering parameters below come from the sequencing_technology preset, which
