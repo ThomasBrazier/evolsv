@@ -29,7 +29,7 @@ run_start_from_bam_convert_fastq.sh
 
 
 
-.devcontainer/devcontainer-lock.json
+.devcontainer/
 
 .R*
 *.out
