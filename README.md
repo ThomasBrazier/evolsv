@@ -336,7 +336,7 @@ This lets you run offline, or on an assembly that is not in NCBI. Without `assem
 
 * `assemblyAccession`: one value for the whole file;
 * `role`: only `assembled-molecule` sequences go into the final VCF files;
-* `chrName`: `X`, `Y`, `Z` and `W` are sex chromosomes; the names in `scaffolds_to_exclude` are removed;
+* `chrName`: `X`, `Y`, `Z` and `W`, optionally followed by a number (`Z1`, `W2`), are sex chromosomes; the names in `scaffolds_to_exclude` are removed;
 * `length`;
 * the contig name, as in the FASTA: `genbankAccession` if `assemblyAccession` contains `GCA_`, else `refseqAccession`;
 * `assignedMoleculeLocationType` (final report only).

@@ -39,16 +39,20 @@ if (grepl("GCA_", unique(df$assemblyAccession))) {
 
 write.table(df[,c("chrName", "chromAccession", "length")], chromosome_names, quote = F, row.names = F, col.names = T, sep = "\t")
 
-formula = as.character(paste("--chr", as.vector(df$chromAccession[which(df$chrName %in% c("W", "Z", "X", "Y") & df$role == "assembled-molecule")]), collapse = " "))
+# X, Y, Z and W, optionally numbered (Z1, Z2, W1, X1...). The anchors keep Roman-numbered
+# autosomes such as XI out.
+is_sexchr = grepl("^[WXYZ][0-9]*$", df$chrName)
+
+formula = as.character(paste("--chr", as.vector(df$chromAccession[which(is_sexchr & df$role == "assembled-molecule")]), collapse = " "))
 formula
-formula = df[which(df$chrName %in% c("W", "Z", "X", "Y") & df$role == "assembled-molecule"), c("chromAccession", "start", "end")]
+formula = df[which(is_sexchr & df$role == "assembled-molecule"), c("chromAccession", "start", "end")]
 
 write.table(formula, sexchromosomes, quote = F, row.names = F, col.names = F, sep = "\t")
 
-exclude = c("W", "Z", "X", "Y", unlist(strsplit(scaffolds_to_exclude, ",")))
+exclude = unlist(strsplit(scaffolds_to_exclude, ","))
 
-formula = as.character(paste("--chr", as.vector(df$chromAccession[which(!(df$chrName %in% exclude) & df$role == "assembled-molecule")]), collapse = " "))
+formula = as.character(paste("--chr", as.vector(df$chromAccession[which(!is_sexchr & !(df$chrName %in% exclude) & df$role == "assembled-molecule")]), collapse = " "))
 formula
-formula = df[which(!(df$chrName %in% exclude) & df$role == "assembled-molecule"), c("chromAccession", "start", "end")]
+formula = df[which(!is_sexchr & !(df$chrName %in% exclude) & df$role == "assembled-molecule"), c("chromAccession", "start", "end")]
 
 write.table(formula, autosomes, quote = F, row.names = F, col.names = F, sep = "\t")
