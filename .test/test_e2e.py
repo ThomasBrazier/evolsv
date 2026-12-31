@@ -10,6 +10,7 @@ level. It is NOT a benchmark: the genome is random sequence and the read model i
 and must not be tuned to make a failing run pass.
 """
 
+import csv
 import gzip
 import os
 import subprocess
@@ -131,6 +132,18 @@ def test_every_target_was_built():
 
 def test_final_vcf_is_not_empty(final_calls):
     assert final_calls, "the final VCF has no records"
+
+
+def test_sv_counts_table(final_calls):
+    """One row per caller callset (2 aligners x 4 callers) and one for the final VCF."""
+    with open(wdir() / "sv_counts" / f"{GENOME}_sv_counts.csv") as handle:
+        rows = list(csv.DictReader(handle))
+    assert len(rows) == 9
+    for row in rows:
+        parts = sum(int(row[key]) for key in ("DEL", "INS", "INV", "other"))
+        assert int(row["total"]) == parts, row
+        assert int(row["DUP"]) <= int(row["INS"]), row
+    assert int(rows[-1]["total"]) == len(final_calls)
 
 
 def test_truvari_grm_is_not_empty(final_calls):

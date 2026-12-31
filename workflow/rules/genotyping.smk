@@ -208,3 +208,38 @@ rule final_vcf:
         bcftools view -T {input.sexchromosomes} -l 0 -o {output.final_sexchr} {input.vcf}
         fi
         """
+
+
+rule count_sv:
+    """
+    Table of SV counts by type: one row per genotyped caller callset, plus the final VCF.
+    Autosomes only. See workflow/scripts/count_sv.py.
+    """
+    input:
+        vcfs=expand(
+            "{{wdir}}/{{sample}}/genotype/{{genome}}_{aligner}_{caller}_genotype.vcf.gz",
+            zip,
+            aligner=[aligner for aligner, _ in callsets],
+            caller=[caller for _, caller in callsets],
+        ),
+        final="{wdir}/{sample}/{genome}_final.vcf.gz",
+        autosomes="{wdir}/genome/{genome}.autosomes",
+    output:
+        csv="{wdir}/{sample}/sv_counts/{genome}_sv_counts.csv",
+    params:
+        callsets=lambda wildcards, input: " ".join(
+            f"--callset {aligner} {caller} {vcf}"
+            for (aligner, caller), vcf in zip(callsets, input.vcfs)
+        ),
+    conda:
+        "../envs/pysam_v2.yaml"
+    log:
+        "{wdir}/{sample}/logs/{genome}.count_sv.log",
+    benchmark:
+        "{wdir}/{sample}/benchmarks/{genome}.count_sv.tsv"
+    shell:
+        """
+        python workflow/scripts/count_sv.py --sample {wildcards.sample} \
+        --genome {wildcards.genome} --autosomes {input.autosomes} \
+        {params.callsets} --final {input.final} --output {output.csv} 2> {log}
+        """

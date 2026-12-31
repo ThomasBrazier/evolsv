@@ -165,6 +165,7 @@ rule all:
             aligner=aligners,
         ),
         per_individual("{wdir}/{sample}/callability/{genome}_callable_mappable.bed.gz"),
+        per_individual("{wdir}/{sample}/sv_counts/{genome}_sv_counts.csv"),
         # Optional annotations (config keys truvari_grm and truvari_repeatmasker).
         per_individual("{wdir}/{sample}/annotate_grm/{genome}_grm.jl")
         if run_grm

@@ -40,6 +40,7 @@ RULE_ALL_TERMINALS = (
     "samplot_plot",  # samplot/*/{DUP,INV,DEL}/index.html
     "callable_bed",  # callability/{genome}_{aligner}_callable_mappable.bed.gz
     "add_mappability",  # callability/{genome}_callable_mappable.bed.gz
+    "count_sv",  # sv_counts/{genome}_sv_counts.csv
     "samtools_coverage",  # mapping_QC/{genome}_{aligner}_coverage.tsv
 )
 
@@ -660,7 +661,7 @@ def test_repeatmasker_needs_one_usable_repeat_source(overrides):
 
 
 # Rules that run once per individual, and rules that run once for the shared reference.
-PER_INDIVIDUAL_RULES = ("sample_ids", "jasmine", "svjedigraph", "final_vcf", "final_report")
+PER_INDIVIDUAL_RULES = ("sample_ids", "jasmine", "svjedigraph", "final_vcf", "final_report", "count_sv")
 SHARED_REFERENCE_RULES = (
     "download_genome",
     "genmap",
