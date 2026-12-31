@@ -165,7 +165,15 @@ rule all:
             aligner=aligners,
         ),
         per_individual("{wdir}/{sample}/callability/{genome}_callable_mappable.bed.gz"),
-        per_individual("{wdir}/{sample}/annotate_grm/{genome}_grm.jl"),
+        # Optional annotations (config keys truvari_grm and truvari_repeatmasker).
+        per_individual("{wdir}/{sample}/annotate_grm/{genome}_grm.jl")
+        if run_grm
+        else [],
+        (
+            per_individual("{wdir}/{sample}/{genome}_final_repmasked.vcf")
+            if run_repeatmasker
+            else []
+        ),
         per_individual(
             "{wdir}/{sample}/mapping_QC/{genome}_{aligner}_coverage.tsv",
             aligner=aligners,

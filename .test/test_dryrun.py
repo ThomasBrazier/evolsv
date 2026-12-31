@@ -40,7 +40,6 @@ RULE_ALL_TERMINALS = (
     "samplot_plot",  # samplot/*/{DUP,INV,DEL}/index.html
     "callable_bed",  # callability/{genome}_{aligner}_callable_mappable.bed.gz
     "add_mappability",  # callability/{genome}_callable_mappable.bed.gz
-    "truvari_grm",  # annotate_grm/{genome}_grm.jl
     "samtools_coverage",  # mapping_QC/{genome}_{aligner}_coverage.tsv
 )
 
@@ -69,6 +68,18 @@ def run_dryrun(configfile=None):
     elif configfile is not None:
         command += ["--configfile", configfile]
 
+    return subprocess.run(
+        command, cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+
+
+def run_with_config(*overrides):
+    """Dry run of the default config with `--config key=value` overrides."""
+    command = [
+        "snakemake", "-s", "workflow/Snakefile", "-n", "-p", "--profile", "profiles/ci",
+    ]
+    if overrides:
+        command += ["--config", *overrides]
     return subprocess.run(
         command, cwd=REPO_ROOT, capture_output=True, text=True, check=False
     )
@@ -601,14 +612,60 @@ def test_explicit_config_key_overrides_the_preset():
     assert "--presets ont" in result.stdout
 
 
+# The optional annotations, and the rules that only they pull into the DAG.
+OPTIONAL_RULES = ("truvari_grm", "tabix_final_vcf", "bwa_index", "truvari_repeatmasker")
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        ((), ()),
+        (("truvari_grm=false", "truvari_repeatmasker=false"), ()),
+        (("truvari_grm=true",), ("truvari_grm", "tabix_final_vcf", "bwa_index")),
+        (
+            ("truvari_repeatmasker=true", "repeatmasker_library=config/config.yaml"),
+            ("truvari_repeatmasker",),
+        ),
+        (
+            (
+                "truvari_repeatmasker=true",
+                "repeatmasker_species=arabidopsis",
+                "repeatmasker_famdb=config",
+            ),
+            ("truvari_repeatmasker",),
+        ),
+    ],
+    ids=["default", "false-strings", "grm", "repmask-library", "repmask-species"],
+)
+def test_optional_annotations_run_only_when_asked(overrides, expected):
+    result = run_with_config(*overrides)
+    assert_succeeded(result)
+    counts = parse_job_stats(result.stdout)
+    assert {rule for rule in OPTIONAL_RULES if rule in counts} == set(expected)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        (),
+        ("repeatmasker_library=config/config.yaml", "repeatmasker_species=arabidopsis"),
+        ("repeatmasker_species=arabidopsis",),
+    ],
+    ids=["no-source", "two-sources", "species-without-famdb"],
+)
+def test_repeatmasker_needs_one_usable_repeat_source(overrides):
+    result = run_with_config("truvari_repeatmasker=true", *overrides)
+    assert result.returncode != 0
+    assert "repeatmasker_species" in result.stdout + result.stderr
+
+
 # Rules that run once per individual, and rules that run once for the shared reference.
-PER_INDIVIDUAL_RULES = ("sample_ids", "jasmine", "svjedigraph", "final_vcf", "final_report", "truvari_grm")
+PER_INDIVIDUAL_RULES = ("sample_ids", "jasmine", "svjedigraph", "final_vcf", "final_report")
 SHARED_REFERENCE_RULES = (
     "download_genome",
     "genmap",
     "mappability_bed",
     "autosomes_sexchromosomes",
-    "bwa_index",
 )
 MULTI_WDIR = ".test/fixtures/data/GCA_947247005.1"
 INDIVIDUALS = ("SAMEA8724893", "SAMEA0000002")

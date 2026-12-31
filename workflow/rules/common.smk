@@ -122,6 +122,31 @@ def config_flag(key):
 config.setdefault("start_from_bam", False)
 bam_mode = config_flag("start_from_bam")
 
+# Optional annotations of the final VCF (rules/annotate.smk). Off by default.
+config.setdefault("truvari_grm", False)
+config.setdefault("truvari_repeatmasker", False)
+run_grm = config_flag("truvari_grm")
+run_repeatmasker = config_flag("truvari_repeatmasker")
+
+# RepeatMasker takes its repeats from a user FASTA or from a Dfam species. There is no
+# default: Truvari's own is `-species human`, which would mislead for other organisms.
+repeatmasker_library = str(config.get("repeatmasker_library") or "")
+repeatmasker_species = str(config.get("repeatmasker_species") or "")
+repeatmasker_famdb = str(config.get("repeatmasker_famdb") or "")
+if run_repeatmasker:
+    if bool(repeatmasker_library) == bool(repeatmasker_species):
+        raise WorkflowError(
+            "truvari_repeatmasker is true: set exactly one of the config keys "
+            "'repeatmasker_library' or 'repeatmasker_species'."
+        )
+    if repeatmasker_species and not os.path.isdir(repeatmasker_famdb):
+        raise WorkflowError(
+            "Config key 'repeatmasker_species' needs 'repeatmasker_famdb' to be a "
+            "directory of Dfam FamDB *.h5 files. Found: '{}'.".format(
+                repeatmasker_famdb
+            )
+        )
+
 
 def check_readable_file(path, description, declared_in=None):
     """Fail at DAG construction time rather than deep into an expensive run.

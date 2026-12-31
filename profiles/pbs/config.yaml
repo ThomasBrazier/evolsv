@@ -143,6 +143,7 @@ set-threads:
   bwa_index: 1
   tabix_final_vcf: 1
   truvari_grm: 8
+  truvari_repeatmasker: 8
 
 # Control other resources used by each rule. Rules absent from this block take the
 # default-resources values above. cpus_per_task is deliberately never set here: it is
@@ -231,4 +232,6 @@ set-resources:
   tabix_final_vcf:
     mem_mb: attempt * 2000
   truvari_grm:
+    mem_mb: attempt * 20000
+  truvari_repeatmasker:
     mem_mb: attempt * 20000

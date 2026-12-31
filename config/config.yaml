@@ -135,7 +135,14 @@ mappability_k: 150 #the kmer used to compute mappability with genmap; you should
 mappability_merge: 100 # merge passing mappability regions separated by this or fewer bp into a single region
 
 # Annotation with Truvari
-threshold: 0.8 # Threshold for pct of allele covered to consider hit (0.8)
+# Both annotations are optional and off by default.
+truvari_grm: false # true: run `truvari anno grm` (rule truvari_grm). Needs Singularity or Apptainer (--use-singularity)
+truvari_repeatmasker: false # true: annotate SVs with RepeatMasker (rule truvari_repeatmasker), written to {genome}_final_repmasked.vcf
+# With truvari_repeatmasker, set exactly one of repeatmasker_library or repeatmasker_species
+repeatmasker_library: "" # FASTA of repeat consensus sequences (RepeatMasker -lib), e.g. built for your organism with RepeatModeler
+repeatmasker_species: "" # NCBI taxonomy name (RepeatMasker -species). Needs repeatmasker_famdb
+repeatmasker_famdb: "" # Directory of Dfam FamDB *.h5 files, only for repeatmasker_species. The conda RepeatMasker ships none
+threshold: 0.8 # RepeatMasker: minimum fraction of the SV sequence covered by a repeat to annotate it (0.8)
 dist: 10 # Minimum distance an alignment must be from a DEL's position to be considered
 hits: 0 # Report top hits as chr:start-end.pct (max 0)
 

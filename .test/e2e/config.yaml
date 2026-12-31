@@ -16,5 +16,7 @@ assembly_data_report: .test/e2e/dataset/assembly_data_report.jsonl
 
 # The dataset is ~30 SVs, so a 100-SV plot sample would just plot them all.
 n_samplot: 5
+# Off by default: switched on so that the end-to-end test still runs it.
+truvari_grm: true
 # 326 kb of genome: 1 kb windows would give only ~300 coverage bins.
 mosdepth_windows_size: 500

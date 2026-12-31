@@ -36,7 +36,18 @@ conda env create -f workflow/envs/snakemake.yaml
 conda activate snakemake
 ```
 
-[Singularity](https://docs.sylabs.io/) or [Apptainer](https://apptainer.org/) is also required: the Truvari annotation (rule `truvari_grm`) runs in the `docker://tombrazier/truvari` container, which Snakemake pulls on the first run. The scheduler profiles enable it; without a profile, add `--use-singularity`. If `datadir` or `reference_fasta` lies outside the directories the container mounts by default, add `--singularity-args "--bind /path"`.
+[Singularity](https://docs.sylabs.io/) or [Apptainer](https://apptainer.org/) is required only for the optional Truvari GRM annotation (`truvari_grm: true`), which runs in the `docker://tombrazier/truvari` container that Snakemake pulls on the first run. The scheduler profiles enable it; without a profile, add `--use-singularity`. If `datadir` or `reference_fasta` lies outside the directories the container mounts by default, add `--singularity-args "--bind /path"`.
+
+### Optional SV annotations
+
+Both are off by default. Switch them on in the config file, or with `--config key=true`.
+
+* `truvari_grm: true` writes `annotate_grm/{genome}_grm.jl`.
+* `truvari_repeatmasker: true` writes `{genome}_final_repmasked.vcf`, with `RM_score`, `RM_repeat` and `RM_clsfam` in INFO. Set exactly one repeat source:
+  * `repeatmasker_library`: a FASTA of repeat sequences for your organism.
+  * `repeatmasker_species`: an NCBI taxonomy name, with `repeatmasker_famdb` pointing to downloaded [Dfam](https://www.dfam.org/) FamDB files.
+
+  In practice only insertions and deletions are annotated: Truvari reads the ALT of an insertion and the REF of any other SV, so duplications and inversions with a one-base REF get nothing. SVs shorter than `min_sv_size` or longer than 50 kb are not annotated either.
 
 ### Testing your installation
 

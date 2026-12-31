@@ -1,3 +1,6 @@
+import shlex
+
+
 rule bwa_index:
     """
     BWA index of the shared reference, built once for all individuals.
@@ -91,19 +94,64 @@ rule truvari_grm:
         """
 
 
-# rule truvari_repeatmasker:
-#     """
-#     truvari anno repmask
-#     Wrapper around RepeatMasker to annotate insertion sequences in a VCF.
-#     """
-#     input:
-#         vcf = "{params.wdir}/{sample}/{params.genome}_final.vcf",
-#         fasta = "{params.wdir}/{sample}/{params.genome}.fna"
-#     output:
-#         vcf = "{params.wdir}/{sample}/{params.genome}_repmasked.vcf"
-#     conda:
-#         "../envs/truvari.yaml"
-#     shell:
-#         """
-#         truvari anno repmask -i {input.vcf} -o {output.vcf} [-e EXECUTABLE] [-m MIN_LENGTH] [-M MAX_LENGTH] [-t THRESHOLD] [-p PARAMS] [-T THREADS]
-#         """
+rule truvari_repeatmasker:
+    """
+    truvari anno repmask
+    Runs RepeatMasker on the sequence of every SV (ALT of insertions, REF of the others)
+    and adds INFO/RM_score, RM_repeat and RM_clsfam to the SVs that a repeat covers.
+    DUP and INV calls with a one-base REF therefore stay unannotated.
+    """
+    input:
+        vcf="{wdir}/{sample}/{genome}_final.vcf.gz",
+        library=repeatmasker_library or [],
+    output:
+        vcf="{wdir}/{sample}/{genome}_final_repmasked.vcf",
+    conda:
+        "../envs/truvari.yaml"
+    params:
+        # -famdb_dir '' lets RepeatMasker run on a custom library without any Dfam data.
+        source=(
+            "-famdb_dir '' -lib " + shlex.quote(os.path.abspath(repeatmasker_library))
+            if repeatmasker_library
+            else "-species " + shlex.quote(repeatmasker_species)
+        ),
+        famdb=os.path.abspath(repeatmasker_famdb) if repeatmasker_famdb else "",
+        min_sv_size=config["min_sv_size"],
+        threshold=config["threshold"],
+    log:
+        "{wdir}/{sample}/logs/truvari_repeatmasker/{genome}.txt",
+    benchmark:
+        "{wdir}/{sample}/benchmarks/{genome}.truvari_repeatmasker.tsv"
+    shell:
+        """
+        vcf="$(realpath {input.vcf})"
+        out="$(realpath {output.vcf})"
+        log="$(realpath {log})"
+        if [[ -n "{params.famdb}" ]]; then
+            export FAMDB_DATA_DIR="{params.famdb}"
+        fi
+
+        # RepeatMasker writes its intermediate files to the working directory and next
+        # to Truvari's temporary FASTA: keep both in a directory of this job.
+        tmp="$(mktemp -d "$(dirname "$out")/repmask.XXXXXX")"
+        trap 'rm -r "$tmp"' EXIT
+        export TMPDIR="$tmp"
+        cd "$tmp"
+
+        # Truvari fails if no SV is in its size range (RepeatMasker then writes no .out),
+        # so count them first, with the same limits (-m, and the default -M 50000).
+        n=$(python3 -c 'import sys, truvari; print(sum(int(sys.argv[2]) <= e.var_size() <= 50000 for e in truvari.VariantFile(sys.argv[1])))' "$vcf" {params.min_sv_size} 2> "$log")
+
+        if [[ $n -eq 0 ]]; then
+            echo "No SV to annotate." >> "$log"
+            gzip -cd "$vcf" > "$out"
+        else
+            # RMBlast uses 4 cores per RepeatMasker parallel job (-pa).
+            pa=$(( {resources.cpus_per_task} / 4 ))
+            [[ $pa -ge 1 ]] || pa=1
+
+            truvari anno repmask -i "$vcf" -o "$out" \\
+            -m {params.min_sv_size} -t {params.threshold} -T $pa \\
+            -p="-pa {{threads}} -qq -e rmblast "{params.source:q}" -lcambig -nocut -div 50 -no_id -s {{fasta}}" 2>> "$log"
+        fi
+        """
